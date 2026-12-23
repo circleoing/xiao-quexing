@@ -1,0 +1,2697 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F3EFE7">
+<title>小确幸 · 把照片听成一段旋律</title>
+<style>
+  :root{
+    --paper:#F3EFE7;
+    --sheet:#FBF8F2;
+    --ink:#262220;
+    --pencil:#7C7367;
+    --faint:#B7AD9B;
+    --rule:#E1D9C8;
+    --blue:#2B4C86;
+    --red:#B23A2E;
+    --ease:cubic-bezier(.22,.61,.36,1);
+    --kai:"Kaiti SC","STKaiti","KaiTi","Songti SC",serif;
+    --song:"Songti SC","SimSun","STSong",serif;
+    --hei:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  }
+
+  *{box-sizing:border-box;}
+  [hidden]{display:none !important;}
+
+  html,body{min-height:100%;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:var(--hei);
+    font-size:14px;
+    font-weight:400;
+    -webkit-font-smoothing:antialiased;
+    display:flex;
+    justify-content:center;
+    padding:16px 18px calc(26px + env(safe-area-inset-bottom));
+    position:relative;
+    overflow-x:hidden;
+  }
+  /* 纸的白与不均匀的暗角：只有一点点，不是光 */
+  body::after{
+    content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:
+      radial-gradient(130% 80% at 52% -12%,rgba(255,253,247,.72),rgba(255,253,247,0) 62%),
+      radial-gradient(95% 70% at 50% 108%,rgba(122,104,78,.085),rgba(122,104,78,0) 72%);
+  }
+  /* 纸纹颗粒 */
+  .grain{
+    position:fixed;inset:0;z-index:70;pointer-events:none;
+    opacity:.06;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size:180px 180px;
+  }
+
+  .app{position:relative;z-index:1;width:100%;max-width:470px;display:flex;flex-direction:column;}
+
+  /* ---------- 抬头一排：铅笔日期 + 红编号 + 分栏 ---------- */
+  .topbar{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:0 1px 10px;}
+  .brand{font-family:var(--song);font-size:10.5px;letter-spacing:.3em;color:var(--pencil);white-space:nowrap;}
+  .tabs{display:flex;gap:16px;}
+  .tabs button{
+    position:relative;
+    min-height:40px;padding:0 0 6px;border:0;
+    background:none;font-family:var(--kai);font-size:13px;letter-spacing:.12em;
+    color:var(--faint);cursor:pointer;-webkit-tap-highlight-color:transparent;
+    transition:color .3s var(--ease);
+  }
+  /* 当前页只留一个小圆点，像目录里的标记 */
+  .tabs button.on{color:var(--ink);}
+  .tabs button.on::after{
+    content:"";position:absolute;left:50%;bottom:0;width:3px;height:3px;
+    margin-left:-1.5px;border-radius:50%;background:var(--pencil);
+  }
+  .tabs button:hover{color:var(--pencil);}
+
+  .page{
+    position:relative;display:none;flex-direction:column;gap:20px;padding-bottom:18px;
+    min-height:calc(100vh - 112px);
+    min-height:calc(100dvh - 112px);
+  }
+  .page.on{display:flex;}
+  .page > footer{margin-top:auto;}
+  /* 书页页码：右端一个极小的号 */
+  .page::after{
+    content:"";position:absolute;left:0;right:0;bottom:15px;
+    text-align:right;font-family:var(--song);font-size:10px;letter-spacing:.12em;color:var(--faint);
+  }
+  #page-home::after,#page-player::after,#page-share::after{content:"01";}
+  #page-suite::after{content:"02";}
+  #page-seal::after{content:"03";}
+
+  .eyebrow{margin:0;font-family:var(--kai);font-size:12px;letter-spacing:.1em;color:var(--pencil);font-variant-numeric:tabular-nums;}
+
+  /* ---------- 首屏 ---------- */
+  .head{position:relative;padding-top:1px;}
+  .head-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:11px;}
+  .date-hand{font-family:var(--song);font-size:11.5px;letter-spacing:.14em;color:var(--pencil);font-variant-numeric:tabular-nums;}
+  /* 红色编号章：方框略歪，油墨不匀靠透明度 */
+  .stamp{
+    font-family:var(--song);font-size:9.5px;letter-spacing:.12em;color:var(--red);
+    border:1px solid var(--red);padding:2px 5px;opacity:.68;
+    transform:rotate(-2.6deg);line-height:1;
+  }
+  .head h1{
+    margin:0;
+    font-family:var(--song);font-weight:400;
+    font-size:42px;line-height:1.04;letter-spacing:.12em;
+  }
+  /* 书籍排法：首行缩两字，次行齐左 */
+  .head p{margin:15px 0 0;font-size:12px;line-height:1.98;color:var(--pencil);letter-spacing:.02em;text-indent:2em;}
+
+  /* ---------- 相纸 ---------- */
+  .sheet{
+    position:relative;display:block;background:var(--sheet);
+    padding:12px 12px 0;
+    outline:1px solid rgba(72,56,34,.07);
+    box-shadow:
+      0 1px 0 rgba(255,255,255,.85) inset,
+      0 1px 1px rgba(72,56,34,.14),
+      0 10px 18px -16px rgba(72,56,34,.75);
+  }
+  /* 撕边半透明胶带 */
+  .tape{
+    position:absolute;width:74px;height:22px;z-index:2;pointer-events:none;
+    background:rgba(219,209,187,.55);
+    box-shadow:0 1px 3px -1px rgba(60,48,30,.28);
+    clip-path:polygon(2% 6%,98% 0,100% 90%,95% 100%,1% 94%,0 12%);
+    transform:rotate(-11deg);
+  }
+  .tape-tl{left:-13px;top:-12px;}
+  .tape-tr{right:-11px;top:-11px;transform:rotate(9deg);}
+
+  /* 空相纸：整张可点 */
+  .drop{display:block;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent;}
+  /* 整张相纸微微歪着，像随手放下的 */
+  .drop .sheet{transform:rotate(-.55deg);transition:transform .4s var(--ease);}
+  .drop:active .sheet{transform:rotate(-.55deg) translateY(1px);}
+  .blank{
+    position:relative;display:block;
+    height:clamp(280px,46vh,396px);
+    background:#F7F3EA;
+    transition:background .4s var(--ease);
+  }
+  .drop:hover .blank,.drop.over .blank{background:#F2ECDF;}
+  .sheet-foot{
+    display:flex;flex-direction:column;justify-content:center;gap:3px;
+    height:64px;padding:0 3px;
+  }
+  .foot-line{display:block;}
+  .foot-note{font-family:var(--kai);font-size:15px;letter-spacing:.08em;color:var(--ink);}
+  .foot-hint{font-size:10px;letter-spacing:.04em;color:var(--faint);}
+
+  /* 今日小线索：一条页边手写批注 */
+  .clue{display:flex;flex-direction:column;gap:3px;padding:0 1px;}
+  .clue-tag{font-family:var(--song);font-size:9.5px;letter-spacing:.3em;color:var(--faint);}
+  .clue-text{font-family:var(--kai);font-size:13.5px;line-height:1.95;color:var(--blue);}
+
+  .privacy{margin:0 0 0 2px;font-size:10px;line-height:1.7;letter-spacing:.06em;color:var(--faint);}
+  .privacy .aside{display:block;margin-top:1px;opacity:.8;}
+
+  /* ---------- 播放页 ---------- */
+  .player-head{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+  .back{
+    min-width:44px;height:40px;padding:0 4px;border:0;background:none;
+    font-family:var(--kai);font-size:18px;color:var(--pencil);
+    cursor:pointer;-webkit-tap-highlight-color:transparent;
+    transition:color .3s var(--ease);
+  }
+  .back:hover{color:var(--ink);}
+
+  .stage{display:flex;flex-direction:column;gap:18px;animation:develop 1.3s var(--ease) both;}
+  @keyframes develop{from{opacity:0;}to{opacity:1;}}
+
+  /* 照片贴在一张相纸上，下缘留白写批注 */
+  .sheet-photo{align-self:center;max-width:100%;padding:12px 12px 0;}
+  .photo{position:relative;line-height:0;}
+  .photo img{display:block;max-width:100%;max-height:46vh;width:auto;height:auto;}
+  .photo canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
+
+  .sheet-caption{padding:12px 3px 15px;}
+  .facts{
+    font-family:var(--song);font-size:10.5px;letter-spacing:.1em;color:var(--pencil);
+    font-variant-numeric:tabular-nums;
+  }
+  .facts em{font-style:normal;color:var(--faint);margin:0 .3em;}
+  .mood{
+    margin:9px 0 0;
+    font-family:var(--kai);font-size:14px;line-height:1.85;color:var(--blue);
+  }
+
+  /* 手绘播放圈：播放时把圈补完，不发光 */
+  .controls{display:flex;align-items:center;gap:16px;}
+  .play{
+    width:62px;height:62px;padding:0;border:0;background:none;
+    color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent;
+    transition:color .4s var(--ease),opacity .3s var(--ease);
+  }
+  .play svg{display:block;width:100%;height:100%;overflow:visible;}
+  .play .ring{
+    fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;
+    stroke-dasharray:100;stroke-dashoffset:26;opacity:.85;
+    transition:stroke-dashoffset 1.1s var(--ease);
+  }
+  .play .ico-play,.play .ico-stop{fill:currentColor;stroke:none;}
+  .play .ico-stop{display:none;}
+  .play.playing .ico-play{display:none;}
+  .play.playing .ico-stop{display:block;}
+  .play.playing{color:var(--blue);}
+  .play.playing .ring{stroke-dashoffset:0;}
+  .play:active{opacity:.72;}
+
+  .ghost{
+    border:0;background:none;padding:10px 0;
+    font-family:var(--song);font-size:10.5px;letter-spacing:.14em;color:var(--pencil);
+    cursor:pointer;-webkit-tap-highlight-color:transparent;
+    transition:color .3s var(--ease);
+  }
+  .ghost:hover{color:var(--ink);}
+
+  /* 进度：一条铅笔虚线，走过去的地方被墨填上 */
+  .track{
+    height:1px;background:repeating-linear-gradient(90deg,#D6CDBA 0 4px,transparent 4px 9px);
+    opacity:0;transition:opacity .5s var(--ease);
+  }
+  .track.on{opacity:1;}
+  .track i{
+    display:block;height:1px;background:var(--ink);
+    transform:scaleX(0);transform-origin:left center;
+    will-change:transform;
+  }
+
+  /* 按钮：一行字 + 一条手画的底线，不做方框 */
+  .acts{display:flex;flex-wrap:wrap;align-items:center;gap:24px;}
+  .acts button,.btn{
+    min-height:44px;padding:0 0 3px;border:0;border-bottom:1px solid rgba(38,34,32,.5);
+    background:none;color:var(--ink);
+    font-family:var(--kai);font-size:13px;letter-spacing:.12em;
+    cursor:pointer;-webkit-tap-highlight-color:transparent;
+    transition:border-color .3s var(--ease),opacity .3s var(--ease);
+  }
+  .acts button:hover,.btn:hover{border-bottom-color:var(--ink);}
+  .acts button[disabled],.btn[disabled]{opacity:.32;cursor:default;}
+  .btn-solid{border-bottom-color:rgba(178,58,46,.5);color:var(--red);}
+  .btn-solid:hover{border-bottom-color:var(--red);}
+
+  /* ---------- 组曲 ---------- */
+  h2{margin:0;font-family:var(--song);font-weight:400;font-size:24px;letter-spacing:.14em;color:var(--ink);}
+  .hint{margin:0;font-size:11.5px;line-height:2;letter-spacing:.01em;color:var(--pencil);}
+
+  .list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;}
+  .row{
+    display:flex;align-items:center;gap:11px;
+    padding:12px 0;border-bottom:1px dashed var(--rule);
+    transition:opacity .2s var(--ease),border-color .2s var(--ease);
+  }
+  .row.dragging{opacity:.4;}
+  .row.over{border-bottom-color:var(--blue);}
+  .row .meta{flex:1 1 auto;min-width:0;}
+  .row .meta b{display:block;font-family:var(--song);font-size:13px;font-weight:400;letter-spacing:.06em;color:var(--ink);}
+  .row .meta span{
+    display:block;margin-top:3px;font-size:10px;letter-spacing:.02em;color:var(--faint);
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .row .ops{display:flex;flex:0 0 auto;gap:0;}
+  .row .ops button{
+    width:26px;height:34px;border:0;background:none;color:var(--faint);
+    font:inherit;font-size:11px;cursor:pointer;-webkit-tap-highlight-color:transparent;
+  }
+  .row .ops button:hover{color:var(--ink);}
+  .row .ops button[disabled]{opacity:.22;cursor:default;}
+
+  .fp{display:grid;grid-template-columns:repeat(5,3px);grid-auto-rows:3px;gap:1px;flex:0 0 auto;}
+  .fp i{display:block;background:var(--rule);}
+  .fp i.on{background:var(--ink);}
+
+  .gap{
+    padding:8px 0;border-bottom:1px dashed var(--rule);
+    font-family:var(--song);font-size:10.5px;letter-spacing:.16em;color:var(--pencil);
+  }
+  .empty{padding:22px 0;font-family:var(--kai);font-size:12.5px;line-height:2;color:var(--pencil);}
+
+  /* ---------- 封存：一个贴了封条的纸袋 ---------- */
+  .seal{
+    position:relative;padding:22px 17px 20px;
+    background-color:var(--sheet);
+    background-image:linear-gradient(var(--rule),var(--rule));
+    background-repeat:no-repeat;
+    background-position:0 62px;
+    background-size:100% 1px;
+    border:1px solid #E6DECE;
+    box-shadow:0 1px 1px rgba(72,56,34,.14),0 10px 18px -16px rgba(72,56,34,.7);
+  }
+  /* 一条竖着贴下去的红封条，只封住封口，不压正文 */
+  .seal::before{
+    content:"";position:absolute;right:58px;top:-11px;height:80px;width:26px;
+    background:rgba(178,58,46,.12);
+    transform:rotate(.9deg);
+  }
+  /* 一枚手盖的红章，压在封条上 */
+  .seal::after{
+    content:"封";position:absolute;right:44px;top:-15px;
+    width:42px;height:42px;line-height:38px;text-align:center;
+    font-family:var(--kai);font-size:19px;color:var(--red);
+    border:1.5px solid var(--red);border-radius:50%;
+    background:rgba(251,248,242,.5);
+    opacity:.55;transform:rotate(11deg);
+  }
+  .seal-tag{position:relative;font-family:var(--song);font-size:9.5px;letter-spacing:.22em;color:var(--red);opacity:.75;}
+  .seal-main{position:relative;margin:12px 0 0;font-family:var(--song);font-size:17px;letter-spacing:.08em;color:var(--ink);}
+  .seal-sub{position:relative;margin:7px 0 0;font-size:11px;line-height:1.9;letter-spacing:.01em;color:var(--pencil);}
+  .seal-tear{margin:13px 0 0;height:0;border:0;border-top:1px dashed var(--rule);}
+
+  /* ---------- 分享卡 ---------- */
+  .card-wrap{
+    background:var(--sheet);padding:10px 10px 12px;
+    box-shadow:0 1px 1px rgba(72,56,34,.14),0 10px 18px -16px rgba(72,56,34,.75);
+  }
+  #cardCanvas{display:block;width:100%;height:auto;}
+
+  /* ---------- 提示条：一张压在底边的小纸条 ---------- */
+  .notice{
+    position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));
+    transform:translateX(-50%);
+    max-width:min(460px,calc(100vw - 32px));
+    margin:0;padding:10px 14px;
+    background:var(--sheet);border:1px solid var(--rule);
+    box-shadow:0 10px 22px -18px rgba(72,56,34,.9);
+    color:var(--ink);font-size:12px;line-height:1.7;letter-spacing:.01em;
+    text-align:center;z-index:80;
+  }
+
+  @media (max-width:360px){
+    .head h1{font-size:35px;}
+    .blank{height:clamp(250px,38vh,330px);}
+  }
+
+  /* =====================================================================
+     电脑宽屏：一本摊开的画册。手机竖屏不受影响。
+     ===================================================================== */
+  @media (min-width:1024px){
+    body{
+      padding:56px 40px 48px;
+      background:#E7DFD0;
+    }
+    body::after{
+      background:
+        radial-gradient(120% 80% at 50% -10%,rgba(255,253,247,.5),rgba(255,253,247,0) 60%),
+        radial-gradient(90% 70% at 50% 108%,rgba(90,74,52,.1),rgba(90,74,52,0) 70%);
+    }
+    .app{
+      max-width:1020px;
+      min-height:calc(100vh - 104px);
+      padding:52px 64px 30px;
+      background:var(--sheet);
+      box-shadow:
+        0 1px 0 rgba(255,255,255,.9) inset,
+        0 2px 4px rgba(72,56,34,.13),
+        0 44px 80px -64px rgba(72,56,34,.8);
+    }
+    /* 书脊：中缝一道折痕，两侧一点点影 */
+    .app::before{
+      content:"";position:absolute;left:50%;top:80px;bottom:32px;width:1px;
+      background:rgba(72,56,34,.1);pointer-events:none;
+    }
+    .app::after{
+      content:"";position:absolute;left:calc(50% - 26px);top:80px;bottom:32px;width:52px;
+      pointer-events:none;
+      background:linear-gradient(90deg,rgba(72,56,34,0),rgba(72,56,34,.045) 45%,rgba(72,56,34,.045) 55%,rgba(72,56,34,0));
+    }
+    .topbar{padding:0 0 14px;}
+    .brand{font-size:11px;letter-spacing:.34em;}
+
+    .page{min-height:0;padding-bottom:56px;}
+    .page.on{
+      display:grid;flex:1;
+      grid-template-columns:1.05fr .95fr;
+      column-gap:96px;row-gap:24px;
+      align-content:center;
+    }
+    .page::after{bottom:16px;font-size:10.5px;}
+    .page > footer{
+      position:absolute;left:0;right:0;bottom:0;margin:0;
+      padding:14px 30px 0 0;
+      border-top:1px solid rgba(72,56,34,.09);
+    }
+    .privacy .aside{margin-top:3px;}
+
+    /* 首屏：左页字，右页一张大相纸 */
+    #page-home.on .head{grid-column:1;grid-row:1;align-self:end;}
+    #page-home.on .drop{grid-column:2;grid-row:1 / span 2;align-self:center;}
+    #page-home.on .clue{grid-column:1;grid-row:2;align-self:start;}
+    #page-home.on footer{grid-column:1 / -1;grid-row:3;}
+    #page-home .head h1{font-size:46px;}
+    #page-home .blank{height:clamp(340px,44vh,460px);}
+    #page-home .sheet-foot{height:70px;}
+
+    /* 播放页：左页相纸，右页控件 */
+    #page-player.on .player-head{grid-column:1 / -1;grid-row:1;}
+    #page-player.on .stage{
+      grid-column:1 / -1;grid-row:2;
+      display:grid;grid-template-columns:1.05fr .95fr;
+      column-gap:96px;row-gap:22px;align-content:start;
+    }
+    #page-player .sheet-photo{grid-column:1;grid-row:1;justify-self:start;}
+    #page-player .photo img{max-height:660px;}
+    #page-player .controls{grid-column:2;grid-row:1;align-self:center;}
+    #page-player .track{grid-column:2;grid-row:1;align-self:center;position:relative;top:52px;}
+    #page-player .acts{grid-column:2;grid-row:1;align-self:center;position:relative;top:104px;}
+    #page-player.on footer{grid-column:1 / -1;grid-row:3;}
+
+    /* 组曲：左页曲目，右页说明与操作 */
+    #page-suite.on h2{grid-column:2;grid-row:1;}
+    #page-suite.on .hint{grid-column:2;grid-row:2;}
+    #page-suite.on .list{grid-column:1;grid-row:1 / span 2;}
+    #page-suite.on .acts{grid-column:2;grid-row:3;}
+    #page-suite.on .track{grid-column:2;grid-row:4;}
+    #page-suite.on #suiteNow{grid-column:2;grid-row:5;}
+    #page-suite.on footer{grid-column:1 / -1;grid-row:6;}
+
+    /* 封存：左页说明，右页纸袋 */
+    #page-seal.on h2{grid-column:1;grid-row:1;}
+    #page-seal.on .hint{grid-column:1;grid-row:2;}
+    #page-seal.on #sealBox{grid-column:2;grid-row:1 / span 3;align-self:start;}
+    #page-seal.on footer{grid-column:1 / -1;grid-row:4;}
+
+    /* 分享卡：左页卡片，右页动作 */
+    #page-share.on .player-head{grid-column:1 / -1;grid-row:1;}
+    #page-share.on .card-wrap{grid-column:1;grid-row:2 / span 2;align-self:start;}
+    #page-share.on .acts{grid-column:2;grid-row:2;align-self:end;}
+    #page-share.on .hint{grid-column:2;grid-row:3;align-self:start;}
+  }
+</style>
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+<div class="app">
+  <header class="topbar">
+    <span class="brand">小确幸</span>
+    <nav class="tabs" id="tabs">
+      <button type="button" data-page="home" class="on">今天</button>
+      <button type="button" data-page="suite">组曲</button>
+      <button type="button" data-page="seal">封存</button>
+    </nav>
+  </header>
+
+  <!-- 首屏 -->
+  <section class="page on" id="page-home">
+    <div class="head">
+      <div class="head-row">
+        <span class="date-hand" id="todayDate"></span>
+        <span class="stamp" id="todayNo">NO.000</span>
+      </div>
+      <h1>小确幸</h1>
+      <p>拍下一小块日常，让照片自己哼一段。树皮、墙皮、天空的纹路，都能变成旋律。</p>
+    </div>
+
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept="image/*" hidden>
+      <span class="sheet">
+        <span class="tape tape-tl" aria-hidden="true"></span>
+        <span class="blank"></span>
+        <span class="sheet-foot">
+          <span class="foot-line">
+            <span class="foot-note">放一张照片进来</span>
+          </span>
+          <span class="foot-hint">点这里拍照，也可以从相册挑一张</span>
+        </span>
+      </span>
+    </label>
+
+    <div class="clue">
+      <span class="clue-tag">今天可以拍</span>
+      <span class="clue-text" id="clueText"></span>
+    </div>
+
+    <footer class="privacy">照片只在你的设备上处理，不会上传。<span class="aside">本作品为移动端优先设计，后续计划上微信小程序。</span></footer>
+  </section>
+
+  <!-- 播放页 -->
+  <section class="page" id="page-player" hidden>
+    <div class="player-head">
+      <button class="back" id="backHome" type="button" aria-label="返回今天">←</button>
+      <p class="eyebrow" id="playerDate"></p>
+    </div>
+
+    <section class="stage" id="stage" hidden>
+      <div class="sheet sheet-photo">
+        <span class="tape tape-tr" aria-hidden="true"></span>
+        <div class="photo">
+          <img id="photo" alt="你刚刚放下的那张照片">
+          <canvas id="fx"></canvas>
+        </div>
+        <div class="sheet-caption">
+          <div class="facts" id="facts"></div>
+          <p class="mood" id="mood"></p>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="play" id="play" type="button" aria-label="播放">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <path class="ring" pathLength="100" d="M32 6A28 26 0 0 1 32 58A28 26 0 0 1 32 6"/>
+            <path class="ico-play" d="M27.6 21.8 45 32 27.6 42.2z"/>
+            <rect class="ico-stop" x="26.6" y="26.6" width="10.8" height="10.8" rx=".8"/>
+          </svg>
+        </button>
+        <button class="ghost" id="again" type="button">换一张</button>
+      </div>
+      <div class="track" id="track"><i id="bar"></i></div>
+      <div class="acts">
+        <button id="keepBtn" type="button">收进组曲</button>
+        <button id="shareBtn" type="button">做一张卡</button>
+      </div>
+    </section>
+
+    <footer class="privacy">照片只在你的设备上处理，不会上传。<span class="aside">本作品为移动端优先设计，后续计划上微信小程序。</span></footer>
+  </section>
+
+  <!-- 组曲页 -->
+  <section class="page" id="page-suite" hidden>
+    <h2>组曲</h2>
+    <p class="hint">把当天的旋律收进来，连着听就是一段日子。<br>可以拖动排序；漏掉的日子会留白，不会清零，也不会怪你。</p>
+    <ol class="list" id="suiteList"></ol>
+    <div class="acts">
+      <button class="btn" id="playSuite" type="button">连播</button>
+      <button class="btn" id="stopSuite" type="button" hidden>停止</button>
+    </div>
+    <div class="track" id="suiteTrack"><i id="suiteBar"></i></div>
+    <p class="hint" id="suiteNow"></p>
+    <footer class="privacy">只保存旋律指纹，不保存照片。<span class="aside">本作品为移动端优先设计，后续计划上微信小程序。</span></footer>
+  </section>
+
+  <!-- 封存页 -->
+  <section class="page" id="page-seal" hidden>
+    <h2>封存</h2>
+    <p class="hint">把这段时间的旋律封给未来的自己。<br>月末之前只看得见封条，拆开之后可以连着听。</p>
+    <div id="sealBox"></div>
+    <footer class="privacy">只在本机保存，不上传。<span class="aside">本作品为移动端优先设计，后续计划上微信小程序。</span></footer>
+  </section>
+
+  <!-- 分享卡 -->
+  <section class="page" id="page-share" hidden>
+    <div class="player-head">
+      <button class="back" id="backToPlayer" type="button" aria-label="返回播放页">←</button>
+      <p class="eyebrow">分享卡</p>
+    </div>
+    <div class="card-wrap"><canvas id="cardCanvas" width="900" height="1200"></canvas></div>
+    <div class="acts">
+      <button class="btn btn-solid" id="exportCard" type="button">保存图片</button>
+      <button class="btn" id="backPlayer2" type="button">再听一遍</button>
+    </div>
+    <p class="hint">图片只生成在你自己的设备上，长按也可以保存。</p>
+  </section>
+</div>
+
+<p class="notice" id="notice" role="status" aria-live="polite" hidden></p>
+
+<script>
+/* =========================================================================
+   小确幸 —— 纯前端、纯算法、零联网、零音频文件
+   四层：analyzePhoto → mapFeatures → generateMelody → playMelody
+   同一张照片 → 同一段旋律（种子来自像素哈希，全程不用 Math.random 生成音符）
+   ========================================================================= */
+
+/* ---- 0. 所有可调参数都收在这里 ---------------------------------------- */
+const CONFIG = {
+  // 一层：采样
+  grid: 128,            // 采样网格边长（固定格子，最近邻抽点，不做插值缩放）
+  capLongSide: 1400,    // 超大图先按比例缩到这个长边，避免读像素过慢
+  textureGain: 2.6,     // Sobel 梯度均值 → 0~1 的放大倍数
+
+  // 二层：映射
+  tempoBase: 92,        // tempo = 92 + light * 44（92~136 BPM，保留明暗差异又不丢呼吸感）
+  tempoSpan: 44,
+  densityBase: 0.46,    // density = clamp(0.46 + texture * 0.42, 0.45, 0.88)
+  densitySpan: 0.42,
+  densityMin: 0.45,
+  densityMax: 0.88,
+  rootBase: 55,         // rootMidi = 55 + round(hue / 30) % 12
+  satGray: 0.08,        // 饱和度低于此值 → 爱奥尼亚
+  hueStops: [45, 85, 165, 225, 295],
+  intensityMin: 0.85,   // 编排强度下限 0.85（鼓组 / comping / 贝斯）
+  intensitySpan: 0.15,
+
+  // 三层：结构
+  beats: 32,            // 4 乐句 × 8 拍
+  barBeats: 4,
+  phraseBeats: 8,
+  melodyOctave: 1,      // 旋律比根音高一个八度（音阶级数 +7）
+  chordDegrees: [0, 5, 3, 4],
+  arpPattern: [0, 2, 4, 2, 0, 2, 4, 6],
+
+  // 三层：装饰
+  decorProb: 0.22,
+  decorGap: 0.14,
+  echoMinVel: 0.72,
+  echoMinDur: 0.75,
+  echoDelay: 0.75,
+  echoVelGain: 0.32,
+
+  // 四层：合成
+  reverbSeconds: 2.6,
+  masterGain: 0.82,
+
+  // 三层半：歌单听感统计权重（25 首代表样本估算）
+  // 0=同音重复，1=级进（二度），2=三度跳，3=四度跳，4=五度及以上大跳
+  intervalWeights: { 0: 14, 1: 46, 2: 20, 3: 10, 4: 10 },
+  directionWeights: { up: 48, down: 52 },   // 上行 / 下行比例
+  // 2 拍动机节奏型池，下单时按 weight 加权抽取；四句共用同一节奏骨架
+  rhythmPool: [
+    { pattern: [0.5, 0.5, 0.5, 0.5], weight: 30 },   // 连续八分推进
+    { pattern: [0.5, 0.5, 1.0],      weight: 19 },   // 短-短-长
+    { pattern: [1.0, 0.5, 0.5],      weight: 16 },   // 长-短-短
+    { pattern: [0.5, 1.0, 0.5],      weight: 13 },   // 切分短-长-短
+    { pattern: [1.0, 1.0],           weight: 12 },   // 两拍各一音（2 音长句型）
+    { pattern: [0.75, 0.25, 0.5, 0.5], weight: 10 }, // 附点八分+十六分推进
+  ],
+  restRatio: 0.20,          // 旋律休止占全曲拍数比例
+  anacrusisRatio: 0.35,     // 乐句从弱拍/弱位开始的比例
+  restPlacement: { head: 0.20, middle: 0.25, tail: 0.55 },
+
+  // 四层：听感（音区 / 音色 / 动态 / 呼吸 / 母带）
+  registerCap: 79,                       // 旋律超过这个 MIDI 就降八度
+  echoCap: 82,                           // 回声升八度后超过这个值 → 改同音高
+  dynamicsArc: [0.70, 0.86, 1.18, 0.80], // 四乐句力度弧线：收 → 起 → 高潮 → 收
+  phraseCresc: [0.82, 1.12],             // 句内渐强：句首 ×0.82 → 句尾 ×1.12
+  ritLastBeat: 0.18,                     // 每句最后一拍渐慢 18%
+  breathGap: 0.25,                       // 句间气口（拍）
+  swingDelay: 0.055,                     // 半拍弱位延迟（拍），带一点摇摆
+  fmIndexHi: 2.2,                        // Rhodes 调制指数：起音
+  fmIndexLo: 0.25,                       // Rhodes 调制指数：尾音
+  maxCutoff: 2100,                       // 任何音色的低通上限
+  masterCutoff: 6800,                    // 总线柔化低通
+  reverbCutoff: 3200,                    // 混响脉冲低通，让空间变暗
+};
+
+/* 五个调式的音程表（与用户给定的完全一致） */
+const MODES = {
+  lydian:     { name: '利底亚',    intervals: [0, 2, 4, 6, 7, 9, 11] },
+  ionian:     { name: '伊奥尼亚',  intervals: [0, 2, 4, 5, 7, 9, 11] },
+  mixolydian: { name: '混合利底亚', intervals: [0, 2, 4, 5, 7, 9, 10] },
+  dorian:     { name: '多利亚',    intervals: [0, 2, 3, 5, 7, 9, 10] },
+  aeolian:    { name: '爱奥尼亚',  intervals: [0, 2, 3, 5, 7, 8, 10] },
+};
+
+const NOTE_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+/* 带种子的伪随机：mulberry32 */
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* =========================================================================
+   第一层 · 照片分析：只负责「读」，不负责「想」
+   ========================================================================= */
+function analyzePhoto(img) {
+  const N = CONFIG.grid;
+
+  // 1) 先把图画进画布（超大图等比缩到 capLongSide，仅此处允许重采样）
+  const natW = img.naturalWidth || img.width;
+  const natH = img.naturalHeight || img.height;
+  const shrink = Math.min(1, CONFIG.capLongSide / Math.max(natW, natH));
+  const w = Math.max(1, Math.round(natW * shrink));
+  const h = Math.max(1, Math.round(natH * shrink));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0, w, h);
+  const data = ctx.getImageData(0, 0, w, h).data;
+
+  // 2) 固定网格最近邻抽点：坐标由整数网格决定，不受缩放插值影响
+  const lum = new Float32Array(N * N);
+  let sumL = 0, sumSat = 0, cosSum = 0, sinSum = 0;
+  let hash = 2166136261; // FNV-1a 32bit
+
+  for (let j = 0; j < N; j++) {
+    const sy = Math.min(h - 1, Math.floor((j + 0.5) * h / N));
+    for (let i = 0; i < N; i++) {
+      const sx = Math.min(w - 1, Math.floor((i + 0.5) * w / N));
+      const p = (sy * w + sx) * 4;
+      const r = data[p], g = data[p + 1], b = data[p + 2];
+
+      hash = Math.imul(hash ^ r, 16777619);
+      hash = Math.imul(hash ^ g, 16777619);
+      hash = Math.imul(hash ^ b, 16777619);
+
+      const L = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+      lum[j * N + i] = L;
+      sumL += L;
+
+      const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
+      const mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+      const sat = mx === 0 ? 0 : (mx - mn) / mx;
+      sumSat += sat;
+
+      if (sat > 0.02) {
+        const d = mx - mn;
+        let hue;
+        if (mx === r) hue = ((g - b) / d) % 6;
+        else if (mx === g) hue = (b - r) / d + 2;
+        else hue = (r - g) / d + 4;
+        hue *= 60;
+        if (hue < 0) hue += 360;
+        const rad = hue * Math.PI / 180;
+        cosSum += Math.cos(rad) * sat;
+        sinSum += Math.sin(rad) * sat;
+      }
+    }
+  }
+
+  const cells = N * N;
+  const light = sumL / cells;
+  const sat = sumSat / cells;
+
+  let hue = 0;
+  if (Math.abs(cosSum) + Math.abs(sinSum) > 1e-6) {
+    hue = Math.atan2(sinSum, cosSum) * 180 / Math.PI;
+    if (hue < 0) hue += 360;
+  }
+
+  // 3) 边缘密度：Sobel 梯度均值
+  let gradSum = 0, gradN = 0;
+  for (let j = 1; j < N - 1; j++) {
+    for (let i = 1; i < N - 1; i++) {
+      const k = j * N + i;
+      const gx = -lum[k - N - 1] - 2 * lum[k - 1] - lum[k + N - 1]
+               + lum[k - N + 1] + 2 * lum[k + 1] + lum[k + N + 1];
+      const gy = -lum[k - N - 1] - 2 * lum[k - N] - lum[k - N + 1]
+               + lum[k + N - 1] + 2 * lum[k + N] + lum[k + N + 1];
+      gradSum += Math.sqrt(gx * gx + gy * gy) / 4;
+      gradN++;
+    }
+  }
+  const texture = clamp((gradSum / Math.max(1, gradN)) * CONFIG.textureGain, 0, 1);
+
+  // 4) 左右各 8 段亮度轮廓：旋律的走向骨架
+  const half = N / 2, strip = half / 8;
+  const rawL = [], rawR = [];
+  for (let s = 0; s < 8; s++) {
+    const x0 = Math.floor(s * strip), x1 = Math.floor((s + 1) * strip);
+    let aL = 0, nL = 0, aR = 0, nR = 0;
+    for (let x = x0; x < x1; x++) {
+      for (let y = 0; y < N; y++) {
+        aL += lum[y * N + x]; nL++;
+        aR += lum[y * N + x + half]; nR++;
+      }
+    }
+    rawL.push(aL / Math.max(1, nL));
+    rawR.push(aR / Math.max(1, nR));
+  }
+  const all = rawL.concat(rawR);
+  const lo = Math.min.apply(null, all);
+  const hi = Math.max.apply(null, all);
+  const span = Math.max(1e-6, hi - lo);
+  const profileL = rawL.map(v => (v - lo) / span);
+  const profileR = rawR.map(v => (v - lo) / span);
+
+  return { light, sat, hue, texture, profileL, profileR, seed: hash >>> 0 };
+}
+
+/* =========================================================================
+   第二层 · 特征映射：纯规则查表
+   调式定「颜色」，根音定「高度」，速度定「呼吸」，密度定「疏密」
+   ========================================================================= */
+function mapFeatures(f) {
+  let key;
+  if (f.sat < CONFIG.satGray) key = 'aeolian';
+  else if (f.hue < 45) key = 'lydian';
+  else if (f.hue < 85) key = 'ionian';
+  else if (f.hue < 165) key = 'mixolydian';
+  else if (f.hue < 225) key = 'dorian';
+  else if (f.hue < 295) key = 'aeolian';
+  else key = 'lydian';
+
+  const mode = MODES[key];
+  const tempo = Math.round(CONFIG.tempoBase + f.light * CONFIG.tempoSpan);
+  const density = clamp(
+    CONFIG.densityBase + f.texture * CONFIG.densitySpan,
+    CONFIG.densityMin,
+    CONFIG.densityMax
+  );
+  const rootMidi = CONFIG.rootBase + (Math.round(f.hue / 30) % 12);
+  const seconds = CONFIG.beats * 60 / tempo;
+
+  return {
+    modeKey: key,
+    modeName: mode.name,
+    intervals: mode.intervals,
+    tempo,
+    density,
+    rootMidi,
+    rootName: NOTE_NAMES[rootMidi % 12],
+    seconds,
+  };
+}
+
+/* =========================================================================
+   第三层 · 旋律生成：种子随机 + 照片轮廓
+   所有音高一律「音级 → MIDI」，保证不出现调式外音
+   ========================================================================= */
+function generateMelody(p, f) {
+  const rand = mulberry32(f.seed);
+
+  const deg2midi = (deg) => {
+    const oct = Math.floor(deg / 7);
+    const idx = ((deg % 7) + 7) % 7;
+    return p.rootMidi + oct * 12 + p.intervals[idx];
+  };
+  const mk = (t, dur, deg, vel, layer) => ({
+    t, dur, deg, vel, layer, midi: deg2midi(deg)
+  });
+
+  const TOTAL = CONFIG.beats;
+  const SLOTS = TOTAL * 2;            // 半拍一格
+  const PHRASE = CONFIG.phraseBeats;
+  const BASE = CONFIG.melodyOctave * 7; // 旋律音区起点：主音（音级 7）
+
+  // ---- 每小节和弦 [0,5,3,4] 循环，和弦音 = 音级 cd / cd+2 / cd+4 ----
+  const barChordPcs = (bar) => {
+    const cd = CONFIG.chordDegrees[((bar % CONFIG.chordDegrees.length) + CONFIG.chordDegrees.length) % CONFIG.chordDegrees.length];
+    return [cd % 7, (cd + 2) % 7, (cd + 4) % 7];
+  };
+  const pcOf = (deg) => ((deg % 7) + 7) % 7;
+  const isChordTone = (deg, bar) => barChordPcs(bar).indexOf(pcOf(deg)) !== -1;
+
+  // =========================================================================
+  // 1) 动机先行：2-5 个音，总时长 2 拍
+  //    节奏从 CONFIG.rhythmPool 加权抽；音级差按 intervalWeights 抽样
+  // =========================================================================
+  let rPick = rand() * CONFIG.rhythmPool.reduce((s, it) => s + it.weight, 0);
+  let motifDurs = CONFIG.rhythmPool[CONFIG.rhythmPool.length - 1].pattern;
+  for (let i = 0; i < CONFIG.rhythmPool.length; i++) {
+    const it = CONFIG.rhythmPool[i];
+    rPick -= it.weight;
+    if (rPick < 0) { motifDurs = it.pattern; break; }
+  }
+  motifDurs = motifDurs.slice();
+  const noteCount = motifDurs.length;
+
+  // 按权重表抽样一个音级差（0 同音 / 1 级进 / 2 三度 / 3 四度 / 4 五度以上）
+  const sampleAbsStep = () => {
+    const w = CONFIG.intervalWeights;
+    const keys = [0, 1, 2, 3, 4];
+    let total = 0;
+    for (const k of keys) total += w[k] || 0;
+    let r = rand() * total;
+    for (const k of keys) {
+      r -= w[k] || 0;
+      if (r < 0) return k;
+    }
+    return 1;
+  };
+  // 按上行/下行比例抽样方向
+  const sampleDir = () => {
+    const dw = CONFIG.directionWeights;
+    return rand() * (dw.up + dw.down) < dw.up ? 1 : -1;
+  };
+  // 生成一条动机音级序列：在 [lo, hi] 内按权重走；大跳（≥4）后强制反向级进
+  const walkMotif = (startDeg, count, lo, hi) => {
+    const out = [startDeg];
+    let prevLeap = 0;   // 带符号的上一段音级差
+    for (let i = 1; i < count; i++) {
+      const prev = out[i - 1];
+      let dir = 0, diff = 0;
+      if (Math.abs(prevLeap) >= 4) {
+        dir = -Math.sign(prevLeap);   // 五度以上大跳后反向级进
+        diff = 1;
+      } else {
+        diff = sampleAbsStep();
+        if (diff > 0) {
+          dir = sampleDir();
+          let cand = prev + dir * diff;
+          if (cand < lo || cand > hi) {
+            dir = -dir;
+            cand = prev + dir * diff;
+            if (cand < lo || cand > hi) {
+              const room = dir > 0 ? hi - prev : prev - lo;
+              diff = Math.min(diff, Math.max(0, room));
+              if (diff === 0) dir = 0;
+            }
+          }
+        }
+      }
+      const nxt = prev + dir * diff;
+      out.push(nxt);
+      prevLeap = nxt - prev;
+    }
+    return out;
+  };
+
+  // 动机音级：旋律常音区 5~13，起音 8/10（关于中心 9 对称，避免整体上行/下行偏置）
+  const motif = walkMotif(BASE + (rand() < 0.5 ? 1 : 3), noteCount, 5, 13);
+
+  // =========================================================================
+  // 2) 四个乐句的变形素材：A / A' / B / A''
+  // =========================================================================
+  const shiftA = (rand() < 0.5 ? -1 : 1) * (rand() < 0.5 ? 1 : 2);   // A 句第二次移位 1-2 级
+
+  // A'：动机倒影，或整体移位（移位量只抽一次，整条动机一起移）
+  const useInversion = rand() < 0.5;
+  const pShift = (rand() < 0.5 ? -2 : 2) + (rand() < 0.5 ? 0 : 1);
+  const aPrime = useInversion
+    ? motif.map(d => 2 * motif[0] - d)
+    : motif.map(d => d + pShift);
+  const shiftA2 = (rand() < 0.5 ? -1 : 1) * (rand() < 0.5 ? 1 : 2);
+
+  // B：换音高、音区整体抬高（11~14 做高潮），节奏型照搬动机，音级差同样按权重抽样
+  const bMotif = walkMotif(BASE + 4, noteCount, 11, 14);
+  const bShift = (rand() < 0.5 ? -1 : 1) * (rand() < 0.5 ? 1 : 2);
+
+  // A''：动机回归变奏（尾音改邻音），第二次再移位
+  const aVar = motif.slice();
+  aVar[aVar.length - 1] = clamp(aVar[aVar.length - 1] + (rand() < 0.5 ? -1 : 1), 5, 13);
+
+  // =========================================================================
+  // 3) 把动机摆进四句：强拍首音吸附当前小节和弦音，整体移位保持轮廓
+  // =========================================================================
+  const lead = [];
+  let prevDeg = null;
+
+  const place = (startBeat, baseDegs, durs, accentVel, nextFixedDeg, minDeg, maxDeg, pickup) => {
+    const bar = Math.floor(startBeat / CONFIG.barBeats);
+    const last = baseDegs.length - 1;
+    const lo = minDeg == null ? 4 : minDeg;
+    const hi = maxDeg == null ? 14 : maxDeg;
+    const pick = (strict) => {
+      const cands = [];
+      for (let shift = -8; shift <= 8; shift++) {
+        const moved = baseDegs.map(d => d + shift);
+        if (Math.min.apply(null, moved) < lo || Math.max.apply(null, moved) > hi) continue;
+        if (!isChordTone(moved[0], bar)) continue;
+        const gap = prevDeg == null ? 0 : moved[0] - prevDeg;
+        const ag = Math.abs(gap);
+        if (strict && prevDeg != null && ag > 4) continue;
+        if (strict && nextFixedDeg != null && Math.abs(moved[last] - nextFixedDeg) >= 4) continue;
+        let w;
+        if (prevDeg == null) {
+          w = 1 / (1 + Math.abs(shift));       // 首音：贴近素材本来的音区
+        } else {
+          // 与前音的连接音程同样按 intervalWeights / directionWeights 加权
+          const cls = ag >= 4 ? 4 : ag;
+          w = CONFIG.intervalWeights[cls] || 0;
+          if (gap > 0) w *= CONFIG.directionWeights.up;
+          else if (gap < 0) w *= CONFIG.directionWeights.down;
+        }
+        if (w > 0) cands.push({ moved, w });
+      }
+      if (!cands.length) return null;
+      let totalW = 0;
+      for (const c of cands) totalW += c.w;
+      let r = rand() * totalW;
+      for (const c of cands) {
+        r -= c.w;
+        if (r < 0) return c.moved;
+      }
+      return cands[cands.length - 1].moved;
+    };
+    let best = pick(true) || pick(false);
+    if (!best) {
+      // 兜底：把首音吸附到最近和弦音
+      let delta = 0;
+      for (let k = 0; k <= 6; k++) {
+        if (isChordTone(baseDegs[0] + k, bar)) { delta = k; break; }
+        if (isChordTone(baseDegs[0] - k, bar)) { delta = -k; break; }
+      }
+      best = baseDegs.map(d => clamp(d + delta, lo, hi));
+    }
+    // 弱起：乐句前 0.5 拍的邻音，弱拍进入
+    if (pickup) {
+      let pickDeg = best[0] - 1;
+      if (pickDeg < lo) pickDeg = best[0] + 1;
+      lead.push(mk(startBeat - 0.5, 0.5, pickDeg, 0.58, 'lead'));
+    }
+    let tAcc = startBeat;
+    best.forEach((deg, i) => {
+      const vel = i === 0 ? accentVel : 0.60;
+      lead.push(mk(tAcc, durs[i], deg, vel, 'lead'));
+      tAcc += durs[i];
+    });
+    prevDeg = best[best.length - 1];
+  };
+
+  // 强拍长音落和弦音：在 [lo, hi] 音级范围内按音程权重挑和弦音（连接上一个音）
+  const chordToneNear = (target, bar, lo, hi) => {
+    const L = lo == null ? 4 : lo, H = hi == null ? 14 : hi;
+    const cands = [];
+    for (let d = L; d <= H; d++) {
+      if (!isChordTone(d, bar)) continue;
+      const gap = d - target;
+      const ag = Math.abs(gap);
+      if (ag > 4) continue;
+      const cls = ag >= 4 ? 4 : ag;
+      let w = CONFIG.intervalWeights[cls] || 0;
+      if (gap > 0) w *= CONFIG.directionWeights.up;
+      else if (gap < 0) w *= CONFIG.directionWeights.down;
+      if (w > 0) cands.push({ d, w });
+    }
+    if (cands.length) {
+      let totalW = 0;
+      for (const c of cands) totalW += c.w;
+      let r = rand() * totalW;
+      for (const c of cands) {
+        r -= c.w;
+        if (r < 0) return c.d;
+      }
+      return cands[cands.length - 1].d;
+    }
+    let pick = clamp(target, L, H);
+    let bestDist = Infinity;
+    for (let d = L; d <= H; d++) {
+      if (!isChordTone(d, bar)) continue;
+      const dist = Math.abs(d - target);
+      if (dist < bestDist) { bestDist = dist; pick = d; }
+    }
+    return pick;
+  };
+
+  // ---- 弱起与留白控制 ----
+  // 第 2、4 句前可加半拍弱起音；按 anacrusisRatio 折算到可弱起的两句上，
+  // 使 4 句整体弱起比例期望 ≈ anacrusisRatio（第 1 句从第 1 拍起，第 3 句被终止音占住）
+  const pickupProb = clamp(CONFIG.anacrusisRatio * 4 / 2, 0, 1);
+  const usePickup2 = rand() < pickupProb;
+  const usePickup4 = rand() < pickupProb;
+  // 自由留白长度由 restRatio 控制（8 拍乐句 × restRatio × 1.25 ≈ 2 拍）
+  const freeRest = clamp(PHRASE * CONFIG.restRatio * 1.25, 1, 2.5);
+  const tailStart1 = 4 + freeRest - (usePickup2 ? 0.5 : 0);
+  const tailStart3 = 20 + freeRest - (usePickup4 ? 0.5 : 0);
+
+  // ---- 第 1 句 A：动机出现两次，第二次移位 1-2 个音级（常音区 4~12） ----
+  place(0, motif, motifDurs, 0.74, null, 4, 12);
+  place(2, motif.map(d => d + shiftA), motifDurs, 0.72, null, 4, 12);
+  // 留白 + 句尾长音
+  {
+    const tail = chordToneNear(prevDeg, Math.floor(tailStart1 / CONFIG.barBeats), 4, 12);
+    lead.push(mk(tailStart1, 2.0, tail, 0.62, 'lead'));
+    prevDeg = tail;
+  }
+
+  // ---- 第 2 句 A'：倒影/移位，句尾落音级 11；可弱起 ----
+  place(8, aPrime, motifDurs, 0.74, null, 4, 12, usePickup2);
+  place(10, aPrime.map(d => d + shiftA2), motifDurs, 0.72, 11, 4, 12);
+  const cadence2 = mk(14.5, 1.5, 11, 0.78, 'lead');
+  lead.push(cadence2);                          // 原规格终止
+  prevDeg = 11;
+
+  // ---- 第 3 句 B：换音高、保留动机节奏型；音区整体抬高到 11~14 做高潮 ----
+  place(16, bMotif, motifDurs, 0.76, null, 11, 14);
+  place(18, bMotif.map(d => d + bShift), motifDurs, 0.74, null, 11, 14);
+  // 留白 + 句尾长音（保持第三句高音区 11~14）
+  {
+    const tail = chordToneNear(prevDeg, Math.floor(tailStart3 / CONFIG.barBeats), 11, 14);
+    lead.push(mk(tailStart3, 2.0, tail, 0.64, 'lead'));
+    prevDeg = tail;
+  }
+
+  // ---- 第 4 句 A''：动机回归变奏，句尾落主音级 7 长音；可弱起 ----
+  place(24, motif, motifDurs, 0.74, null, 4, 12, usePickup4);
+  place(26, aVar.map(d => d + shiftA), motifDurs, 0.72, 7, 4, 12);
+  const cadence4 = mk(28, 3.6, 7, 0.72, 'lead');
+  lead.push(cadence4);                          // 主音长音收尾（原规格）
+
+  // 大跳（≥4 个音级，即五度以上）处理：
+  // 跳进后的下一个音必须反向级进回来；若下一个音是强拍/终止保护音，则收紧前一个弱音
+  const isProtected = (n) => {
+    if (n === cadence2 || n === cadence4) return true;
+    const mod = ((n.t % CONFIG.barBeats) + CONFIG.barBeats) % CONFIG.barBeats;
+    return mod === 0 || mod === 2;
+  };
+  // 若要改动某个音，先确认它是不是前一个大跳的“反向级进回退音”；
+  // 若是，则把那个大跳本身收掉（把跳进音拉回三度内），避免规则互相套娃
+  const neutralizeBefore = (idx) => {
+    let k = idx, touched = false;
+    for (let guard = 0; guard < 12 && k >= 2; guard++) {
+      const a = lead[k - 2], b = lead[k - 1], c = lead[k];
+      const l = b.deg - a.deg;
+      if (Math.abs(l) >= 4 && c.deg - b.deg === -Math.sign(l) && !isProtected(b)) {
+        const fixed = clamp(b.deg, a.deg - 3, a.deg + 3);
+        if (fixed !== b.deg) { b.deg = fixed; b.midi = deg2midi(fixed); touched = true; }
+        k--;
+      } else break;
+    }
+    return touched;
+  };
+  for (let pass = 0; pass < 12; pass++) {
+    let changed = false;
+    for (let i = 1; i < lead.length; i++) {
+      const leap = lead[i].deg - lead[i - 1].deg;
+      if (Math.abs(leap) < 4) continue;
+      const dir = Math.sign(leap);
+      const prev = lead[i - 1], cur = lead[i], nxt = lead[i + 1];
+      // 已经反向级进回来 → 合规
+      if (nxt && nxt.deg - cur.deg === -dir) continue;
+      // 优先让下一个音反向级进回来（从左到右，不破坏前面已合规的连接）
+      if (nxt && !isProtected(nxt)) {
+        const fixedDeg = cur.deg - dir;
+        if (fixedDeg !== nxt.deg) { nxt.deg = fixedDeg; nxt.midi = deg2midi(fixedDeg); changed = true; }
+        continue;
+      }
+      // 下一个音受保护或不存在：优先收紧前一个弱音（保留 cur→nxt 的连接），
+      // 但若前音本身是某个受保护大跳的回退音（不能动），就改为收紧当前弱音
+      const prevBound = (() => {
+        let k = i - 1, guard = 0;
+        while (k >= 2 && guard++ < 12) {
+          const a = lead[k - 2], b = lead[k - 1], c = lead[k];
+          const l = b.deg - a.deg;
+          if (Math.abs(l) >= 4 && c.deg - b.deg === -Math.sign(l)) {
+            if (isProtected(b)) return true;
+            k--;
+          } else break;
+        }
+        return false;
+      })();
+      if (!isProtected(prev) && !prevBound) {
+        if (neutralizeBefore(i - 1)) changed = true;
+        const fixedDeg = clamp(prev.deg, cur.deg - 3, cur.deg + 3);
+        if (fixedDeg !== prev.deg) { prev.deg = fixedDeg; prev.midi = deg2midi(fixedDeg); changed = true; }
+        continue;
+      }
+      if (!isProtected(cur)) {
+        const fixedDeg = clamp(cur.deg, prev.deg - 3, prev.deg + 3);
+        if (fixedDeg !== cur.deg) { cur.deg = fixedDeg; cur.midi = deg2midi(fixedDeg); changed = true; }
+      }
+    }
+    if (!changed) break;
+  }
+
+  const notes = lead.slice();
+
+  // ---- 装饰音：主音前 0.14 拍的邻音，22% ----
+  for (let i = 0; i < lead.length; i++) {
+    const n = lead[i];
+    if (rand() >= CONFIG.decorProb) continue;
+    const dir = rand() < 0.5 ? -1 : 1;
+    notes.push(mk(
+      Math.max(0, n.t - CONFIG.decorGap),
+      CONFIG.decorGap,
+      n.deg + dir,
+      n.vel * 0.5,
+      'decor'
+    ));
+  }
+
+  // ---- 回声：力度 > 0.72 且时长 ≥ 0.75 拍 → 后 0.75 拍高八度、力度 ×0.32 ----
+  for (let i = 0; i < lead.length; i++) {
+    const n = lead[i];
+    if (!(n.vel > CONFIG.echoMinVel && n.dur >= CONFIG.echoMinDur)) continue;
+    notes.push(mk(
+      n.t + CONFIG.echoDelay,
+      Math.max(0.5, n.dur * 0.6),
+      n.deg + 7,
+      n.vel * CONFIG.echoVelGain,
+      'echo'
+    ));
+  }
+
+  // ---- 编排强度：下限 0.85，纹理越密越接近 1 ----
+  const intensity = clamp(
+    CONFIG.intensityMin + f.texture * CONFIG.intensitySpan,
+    CONFIG.intensityMin, 1
+  );
+
+  // ---- 钢琴 comping：切分节奏型，每小节 3 次（第 1 / 2.5 / 3.5 拍） ----
+  const harmony = [];
+  const BARS = TOTAL / CONFIG.barBeats;
+  const COMP_HITS = [
+    { off: 0, dur: 1.15, vel: 0.26 },
+    { off: 1.5, dur: 0.45, vel: 0.19 },
+    { off: 2.5, dur: 0.85, vel: 0.21 },
+  ];
+  for (let bar = 0; bar < BARS; bar++) {
+    const t0 = bar * CONFIG.barBeats;
+    const cd = CONFIG.chordDegrees[bar % CONFIG.chordDegrees.length];
+    COMP_HITS.forEach(h => {
+      [0, 2, 4].forEach(k => harmony.push(
+        mk(t0 + h.off, h.dur, cd + k, h.vel * intensity, 'comp')
+      ));
+    });
+  }
+
+  // ---- 贝斯：跟着底鼓走（0 / 1.5 / 2.5），加半拍切分与级进经过音 ----
+  for (let bar = 0; bar < BARS; bar++) {
+    const t0 = bar * CONFIG.barBeats;
+    const cd = CONFIG.chordDegrees[bar % CONFIG.chordDegrees.length];
+    const nextCd = CONFIG.chordDegrees[(bar + 1) % CONFIG.chordDegrees.length];
+    const rootDeg = cd - 7;
+    const nextRootDeg = nextCd - 7;
+    const passDeg = nextRootDeg + (nextRootDeg > rootDeg ? -1 : 1);   // 级进经过音
+    const hits = [
+      [0, 0.9, rootDeg, 0.56],
+      [1.5, 0.42, rootDeg + 4, 0.44],
+      [2.5, 0.48, rootDeg, 0.52],
+      [3.5, 0.4, passDeg, 0.38],
+    ];
+    hits.forEach(([off, dur, deg, vel]) => harmony.push(
+      mk(t0 + off, dur, deg, vel * intensity, 'bass')
+    ));
+  }
+
+  // ---- 鼓组：底鼓切分 1 / 2.5 / 3.5，军鼓 2 / 4，踩镲八分带重音，第三句小填充 ----
+  const drums = [];
+  const dk = (t, dur, vel, layer) => ({ t, dur, vel, layer, deg: 0, midi: 0 });
+  const HAT_ACCENTS = [0.95, 0.42, 0.72, 0.38, 0.88, 0.45, 0.68, 0.5];
+  for (let bar = 0; bar < BARS; bar++) {
+    const t0 = bar * CONFIG.barBeats;
+    [0, 1.5, 2.5].forEach((off, i) => drums.push(
+      dk(t0 + off, 0.25, (i === 0 ? 0.95 : 0.82) * intensity, 'kick')
+    ));
+    [1, 3].forEach((off, i) => drums.push(
+      dk(t0 + off, 0.2, (i === 0 ? 0.86 : 0.84) * intensity, 'snare')
+    ));
+    for (let i = 0; i < 8; i++) drums.push(
+      dk(t0 + i * 0.5, 0.12, HAT_ACCENTS[i] * intensity, 'hat')
+    );
+  }
+  // 第三句（16~24 拍）句尾小填充
+  [[23.25, 0.38], [23.5, 0.54], [23.75, 0.7]].forEach(([t, v]) => drums.push(
+    dk(t, 0.15, v * intensity, 'snare')
+  ));
+
+  // ---- 琶音层：主旋律留白处，按图案轻拨和弦音 ----
+  const taken = new Set(lead.map(n => Math.round(n.t * 2)));
+  let arpIdx = 0;
+  for (let s = 0; s < SLOTS; s++) {
+    const t = s / 2;
+    if (t >= 28) break;                 // 结尾长音段留白，不抢收尾
+    if (taken.has(s)) continue;
+    const bar = Math.min(CONFIG.chordDegrees.length - 1, Math.floor(t / CONFIG.barBeats) % CONFIG.chordDegrees.length);
+    const cd = CONFIG.chordDegrees[bar];
+    const step = CONFIG.arpPattern[arpIdx % CONFIG.arpPattern.length];
+    arpIdx++;
+    harmony.push(mk(t, 0.45, cd + step, 0.13, 'arp'));
+  }
+
+  return notes.concat(harmony, drums).sort((a, b) => a.t - b.t);
+}
+
+/* =========================================================================
+   第三层半 · 编排后处理：只改音区与力度，不碰音高生成规则
+   ========================================================================= */
+function arrange(notes) {
+  return notes.map(n => {
+    const m = Object.assign({}, n);
+
+    // 1) 音区封顶
+    if (m.layer === 'echo') {
+      if (m.midi > CONFIG.echoCap) { m.midi -= 12; m.vel *= 0.85; }
+    } else if (m.layer === 'lead' || m.layer === 'decor') {
+      if (m.midi > CONFIG.registerCap) m.midi -= 12;
+    }
+
+    // 2) 四乐句力度弧线 + 句内渐强
+    if (m.layer === 'lead' || m.layer === 'decor' || m.layer === 'echo') {
+      const phrase = clamp(Math.floor(m.t / CONFIG.phraseBeats), 0, 3);
+      const inPhrase = clamp((m.t - phrase * CONFIG.phraseBeats) / CONFIG.phraseBeats, 0, 1);
+      const cresc = CONFIG.phraseCresc[0] + (CONFIG.phraseCresc[1] - CONFIG.phraseCresc[0]) * inPhrase;
+      m.vel = clamp(m.vel * CONFIG.dynamicsArc[phrase] * cresc, 0.02, 1);
+    }
+    return m;
+  });
+}
+
+/* =========================================================================
+   第四层 · 音频合成：Web Audio 实时合成，零音频文件
+   ========================================================================= */
+let audio = null;
+
+/* 拍 → 真实时间：全曲唯一的时间换算入口
+   ① 半拍弱位延迟 swingDelay，带一点摇摆
+   ② 每乐句最后一拍渐慢 ritLastBeat，句与句之间留 breathGap 气口 */
+function beatToTime(beat) {
+  const P = CONFIG.phraseBeats;
+  let b = beat;
+  if (Math.abs(b % 1 - 0.5) < 1e-6) b += CONFIG.swingDelay;
+
+  const phrase = Math.floor(b / P);
+  const inPhrase = b - phrase * P;
+  const last = P - 1;
+  const local = inPhrase <= last
+    ? inPhrase
+    : last + (inPhrase - last) * (1 + CONFIG.ritLastBeat);
+  const block = last + (1 + CONFIG.ritLastBeat) + CONFIG.breathGap;
+  return phrase * block + local;
+}
+
+/* 混响脉冲生成后过一道 3200Hz 低通，空间感变暗 */
+function darkenBuffer(buf, fc, rate) {
+  const a = 1 - Math.exp(-2 * Math.PI * fc / rate);
+  for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+    const d = buf.getChannelData(ch);
+    let y = 0;
+    for (let i = 0; i < d.length; i++) { y += a * (d[i] - y); d[i] = y; }
+  }
+}
+
+function makeReverbIR(ctx) {
+  const rate = ctx.sampleRate;
+  const len = Math.floor(rate * CONFIG.reverbSeconds);
+  const buf = ctx.createBuffer(2, len, rate);
+  const rand = mulberry32(0x9E3779B9); // 混响尾巴也用固定种子，保证每次一致
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch);
+    for (let i = 0; i < len; i++) {
+      d[i] = (rand() * 2 - 1) * Math.pow(1 - i / len, 2.6) * 0.55;
+    }
+  }
+  darkenBuffer(buf, CONFIG.reverbCutoff, rate);
+  return buf;
+}
+
+/* ---- 每个音色层的基础参数（低通截止统一封顶 2100Hz；wet 已整体减半） ---- */
+const VOICE = {
+  lead:  { base: 950,  span: 1100, wet: 0.15,  gain: 0.22,  atk: 0.015, dec: 0.22, sus: 0.34, rel: 0.50 },
+  decor: { base: 1200, span: 900,  wet: 0.10,  gain: 0.085, atk: 0.012, dec: 0.05, sus: 0.12, rel: 0.12 },
+  echo:  { base: 900,  span: 900,  wet: 0.325, gain: 0.09,  atk: 0.020, dec: 0.25, sus: 0.40, rel: 0.70 },
+  pad:   { base: 700,  span: 900,  wet: 0.225, gain: 0.055, atk: 0.550, dec: 0.50, sus: 0.72, rel: 1.50 },
+  comp:  { base: 700,  span: 900,  wet: 0.225, gain: 0.065, atk: 0.020, dec: 0.25, sus: 0.38, rel: 0.35 },
+  bass:  { base: 420,  span: 0,    wet: 0.03,  gain: 0.15,  atk: 0.020, dec: 0.25, sus: 0.60, rel: 0.45 },
+  arp:   { base: 1500, span: 800,  wet: 0.25,  gain: 0.05,  atk: 0.006, dec: 0.08, sus: 0.14, rel: 0.30 },
+};
+
+const midiToFreq = m => 440 * Math.pow(2, (m - 69) / 12);
+
+/* FM Rhodes：正弦载波 + 同频调制，调制指数 2.2 → 0.25 指数衰减（起音亮、尾音暖），
+   再叠一层 180ms 内衰完的八度泛音 */
+function rhodesTone(ctx, amp, freq, when, dur) {
+  const carrier = ctx.createOscillator();
+  carrier.type = 'sine';
+  carrier.frequency.value = freq;
+
+  const mod = ctx.createOscillator();
+  mod.type = 'sine';
+  mod.frequency.value = freq;            // 1:1 同频调制
+  const modGain = ctx.createGain();
+  mod.connect(modGain);
+  modGain.connect(carrier.frequency);    // 调制载波的频率
+
+  const decay = clamp(dur * 0.75, 0.18, 0.9);
+  modGain.gain.setValueAtTime(CONFIG.fmIndexHi * freq, when);
+  modGain.gain.exponentialRampToValueAtTime(CONFIG.fmIndexLo * freq, when + decay);
+
+  const oct = ctx.createOscillator();
+  oct.type = 'sine';
+  oct.frequency.value = freq * 2;
+  const octGain = ctx.createGain();
+  octGain.gain.setValueAtTime(0.0001, when);
+  octGain.gain.linearRampToValueAtTime(0.26, when + 0.006);
+  octGain.gain.exponentialRampToValueAtTime(0.0001, when + 0.18);
+  oct.connect(octGain);
+  octGain.connect(amp);
+
+  carrier.connect(amp);
+
+  const stopAt = when + dur + 1.2;
+  [carrier, mod, oct].forEach(o => { o.start(when); o.stop(stopAt); });
+}
+
+/* 垫底 / comping / 低音 / 琶音：保持简单波形 */
+function basicTone(ctx, amp, freq, when, dur, layer) {
+  const parts = layer === 'pad' || layer === 'comp'
+    ? [{ type: 'triangle', ratio: 1, gain: 1, detune: -5 },
+       { type: 'triangle', ratio: 1, gain: 0.9, detune: 6 }]
+    : layer === 'bass'
+      ? [{ type: 'sine', ratio: 1, gain: 1 }, { type: 'triangle', ratio: 1, gain: 0.18 }]
+      : layer === 'arp'
+        ? [{ type: 'sine', ratio: 1, gain: 1 }, { type: 'triangle', ratio: 2, gain: 0.18 }]
+        : [{ type: 'sine', ratio: 1, gain: 1 }];
+
+  parts.forEach(pt => {
+    const osc = ctx.createOscillator();
+    osc.type = pt.type;
+    osc.frequency.value = freq * pt.ratio;
+    if (pt.detune) osc.detune.value = pt.detune;
+    const pg = ctx.createGain();
+    pg.gain.value = pt.gain;
+    osc.connect(pg);
+    pg.connect(amp);
+    osc.start(when);
+    osc.stop(when + dur + 1.6);
+  });
+}
+
+function fireVoice(ctx, dry, wetBus, note, when, dur, sat) {
+  const spec = VOICE[note.layer] || VOICE.lead;
+  const freq = midiToFreq(note.midi);
+
+  const amp = ctx.createGain();
+  amp.gain.value = 0.0001;
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = Math.min(CONFIG.maxCutoff, spec.base + sat * spec.span);
+  filter.Q.value = 0.55;
+  amp.connect(filter);
+  filter.connect(dry);
+
+  if (spec.wet > 0.01) {
+    const send = ctx.createGain();
+    send.gain.value = spec.wet;
+    filter.connect(send);
+    send.connect(wetBus);
+  }
+
+  if (note.layer === 'lead' || note.layer === 'decor' || note.layer === 'echo') {
+    rhodesTone(ctx, amp, freq, when, dur);
+  } else {
+    basicTone(ctx, amp, freq, when, dur, note.layer);
+  }
+
+  const peak = spec.gain * (0.35 + note.vel * 0.9);
+  const atk = Math.min(spec.atk, dur * 0.5);
+  const dec = Math.min(spec.dec, Math.max(0.02, dur * 0.5));
+
+  amp.gain.setValueAtTime(0.0001, when);
+  amp.gain.linearRampToValueAtTime(peak, when + atk);
+  amp.gain.linearRampToValueAtTime(Math.max(0.0002, peak * spec.sus), when + atk + dec);
+  amp.gain.setTargetAtTime(0.0001, when + dur, Math.max(0.06, spec.rel / 3));
+}
+
+/* ---- 鼓组合成：全部用振荡器 + 程序生成噪声，无音频文件 ---- */
+function makeNoiseBuffer(ctx) {
+  const len = Math.floor(ctx.sampleRate * 0.5);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  const r = mulberry32(0x51F15EED);
+  for (let i = 0; i < len; i++) d[i] = r() * 2 - 1;
+  return buf;
+}
+
+function fireDrum(ctx, dry, note, when, noise) {
+  const vel = clamp(note.vel, 0.05, 1);
+  if (note.layer === 'kick') {
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(155, when);
+    osc.frequency.exponentialRampToValueAtTime(46, when + 0.12);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.linearRampToValueAtTime(0.95 * vel, when + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + 0.26);
+    osc.connect(g); g.connect(dry);
+    osc.start(when); osc.stop(when + 0.3);
+    return;
+  }
+  if (note.layer === 'snare') {
+    const src = ctx.createBufferSource(); src.buffer = noise;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1900; bp.Q.value = 0.7;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.linearRampToValueAtTime(0.34 * vel, when + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + 0.16);
+    src.connect(bp); bp.connect(g); g.connect(dry);
+    src.start(when); src.stop(when + 0.2);
+    const body = ctx.createOscillator(); body.type = 'triangle';
+    body.frequency.setValueAtTime(185, when);
+    body.frequency.exponentialRampToValueAtTime(120, when + 0.08);
+    const bg = ctx.createGain();
+    bg.gain.setValueAtTime(0.0001, when);
+    bg.gain.linearRampToValueAtTime(0.22 * vel, when + 0.003);
+    bg.gain.exponentialRampToValueAtTime(0.0001, when + 0.11);
+    body.connect(bg); bg.connect(dry);
+    body.start(when); body.stop(when + 0.14);
+    return;
+  }
+  if (note.layer === 'hat') {
+    const src = ctx.createBufferSource(); src.buffer = noise;
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 7200; hp.Q.value = 0.5;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.linearRampToValueAtTime(0.10 * vel, when + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + 0.045);
+    src.connect(hp); hp.connect(g); g.connect(dry);
+    src.start(when, 0.02); src.stop(when + 0.07);
+  }
+}
+
+function stopAudio() {
+  if (!audio) return;
+  const { ctx, master, timer } = audio;
+  clearTimeout(timer);
+  if (audio.raf) cancelAnimationFrame(audio.raf);
+  if (master) {
+    try {
+      const now = ctx.currentTime;
+      master.gain.cancelScheduledValues(now);
+      master.gain.setValueAtTime(master.gain.value, now);
+      master.gain.linearRampToValueAtTime(0.0001, now + 0.25);
+    } catch (e) { /* 上下文可能已关闭 */ }
+  }
+  const dying = ctx;
+  setTimeout(() => { dying.close().catch(() => {}); }, 420);
+  audio = null;
+}
+
+/* 浏览器不允许自动播放：AudioContext 只在用户点击「播放」后创建，
+   若仍处于 suspended 则先 await resume()，成功后才排音符 */
+async function playMelody(melody, params, f, onProgress, onEnd) {
+  stopAudio();
+
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) {
+    onEnd();
+    notice('这个浏览器不支持网页音频，换用 Chrome 或 Safari 的新版本试试。');
+    return;
+  }
+
+  const ctx = new Ctx();
+  // 先占位：等待 resume 的时间里若再点一次停止，能正确中断
+  audio = { ctx, master: null, onProgress, onEnd, raf: 0, timer: 0 };
+
+  if (ctx.state === 'suspended') {
+    try { await ctx.resume(); } catch (e) { /* 下面统一判断状态 */ }
+  }
+  if (!audio || audio.ctx !== ctx) { try { ctx.close(); } catch (e) {} return; }
+  if (ctx.state !== 'running') {
+    stopAudio();
+    onEnd();
+    notice('浏览器暂时没允许发声，点一下页面空白处，再按播放试试。');
+    return;
+  }
+
+  const master = ctx.createGain();
+  master.gain.value = CONFIG.masterGain;
+
+  // 母带柔化：6800Hz 低通 → 软压缩
+  const tone = ctx.createBiquadFilter();
+  tone.type = 'lowpass';
+  tone.frequency.value = CONFIG.masterCutoff;
+  tone.Q.value = 0.6;
+
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -18;
+  comp.knee.value = 12;
+  comp.ratio.value = 2.5;
+  comp.attack.value = 0.012;
+  comp.release.value = 0.3;
+
+  const dry = ctx.createGain();
+  dry.gain.value = 1;
+  dry.connect(master);
+
+  const conv = ctx.createConvolver();
+  conv.buffer = makeReverbIR(ctx);
+  const wetBus = ctx.createGain();
+  wetBus.gain.value = 0.95;
+  wetBus.connect(conv);
+  conv.connect(master);
+
+  master.connect(tone);
+  tone.connect(comp);
+  comp.connect(ctx.destination);
+
+  const secPerBeat = 60 / params.tempo;
+  const start = ctx.currentTime + 0.18;
+  const totalBeats = beatToTime(CONFIG.beats);
+
+  const noise = makeNoiseBuffer(ctx);
+
+  // 所有时间都走 beatToTime，不逐个音符改
+  melody.forEach(n => {
+    const b0 = beatToTime(n.t);
+    const when = start + b0 * secPerBeat;
+    if (n.layer === 'kick' || n.layer === 'snare' || n.layer === 'hat') {
+      fireDrum(ctx, dry, n, when, noise);
+      return;
+    }
+    const dur = Math.max(0.04, (beatToTime(n.t + n.dur) - b0) * secPerBeat);
+    fireVoice(ctx, dry, wetBus, n, when, dur, f.sat);
+  });
+
+  const totalSec = totalBeats * secPerBeat;
+
+  const tick = () => {
+    if (!audio) return;
+    const realBeat = (ctx.currentTime - start) / secPerBeat;
+    onProgress(clamp(realBeat / totalBeats, 0, 1), realBeat);
+    audio.raf = requestAnimationFrame(tick);
+  };
+
+  audio.master = master;
+  audio.raf = requestAnimationFrame(tick);
+
+  audio.timer = setTimeout(() => {
+    const cb = onEnd;
+    stopAudio();
+    cb();
+  }, (totalSec + CONFIG.reverbSeconds * 0.7) * 1000);
+}
+
+/* =========================================================================
+   界面逻辑
+   ========================================================================= */
+const $ = id => document.getElementById(id);
+const drop = $('drop'), fileInput = $('file'), stage = $('stage');
+const photoEl = $('photo'), fx = $('fx'), factsEl = $('facts'), moodEl = $('mood');
+const playBtn = $('play'), againBtn = $('again'), track = $('track'), bar = $('bar');
+const noticeEl = $('notice');
+
+let state = null;   // { img, features, params, melody }
+let objectUrl = null;
+let fxRaf = 0;
+let noticeTimer = 0;
+
+/* ---- 中文提示：永不弹英文报错，永远给一条可走的下一步 ---- */
+function notice(msg) {
+  clearTimeout(noticeTimer);
+  noticeEl.textContent = msg;
+  noticeEl.hidden = false;
+  noticeTimer = setTimeout(() => {
+    noticeEl.hidden = true;
+    noticeEl.textContent = '';
+  }, 8000);
+}
+
+function clearNotice() {
+  clearTimeout(noticeTimer);
+  noticeEl.hidden = true;
+  noticeEl.textContent = '';
+}
+
+/* ---- 读数文案 ---- */
+function describe(params, f) {
+  const parts = [
+    params.rootName + ' ' + params.modeName,
+    params.tempo + ' BPM',
+    '密度 ' + params.density.toFixed(2),
+    (beatToTime(CONFIG.beats) * 60 / params.tempo).toFixed(0) + ' 秒',
+  ];
+  factsEl.innerHTML = parts
+    .map((s, i) => (i ? '<em>·</em>' : '') + s)
+    .join('');
+
+  let line;
+  if (params.density > 0.72) line = '边缘很碎，音会密一点，像风穿过草。';
+  else if (params.density > 0.58) line = '纹理疏密适中，节奏不紧不慢。';
+  else line = '大片平顺，留了很多空拍。';
+  if (f.sat < CONFIG.satGray) line += '照片几乎无色，所以给了它一点忧郁的调子。';
+  else if (params.modeKey === 'lydian') line += '偏亮的色相，让旋律带一点飘。';
+  moodEl.textContent = line;
+}
+
+/* ---- 载入照片：只在用户主动选择后读取，全程不联网、不上传 ---- */
+function loadFile(file) {
+  if (!file) return;
+
+  if (file.type && !/^image\//.test(file.type)) {
+    notice('这个文件不是图片，选一张照片试试；也可以直接把图片拖进来。');
+    return;
+  }
+
+  stopAudio();
+  resetPlayUI();
+
+  if (objectUrl) URL.revokeObjectURL(objectUrl);
+  objectUrl = URL.createObjectURL(file);
+
+  const img = new Image();
+  img.onload = () => {
+    try {
+      const features = analyzePhoto(img);
+      const params = mapFeatures(features);
+      const melody = arrange(generateMelody(params, features));
+      state = { img, features, params, melody, day: todayKey() };
+
+      photoEl.src = objectUrl;
+      describe(params, features);
+      drop.hidden = true;
+      stage.hidden = false;
+      showPage('player');
+      clearNotice();
+      requestAnimationFrame(sizeCanvas);
+    } catch (err) {
+      notice('这张照片读不出来，换一张试试；也可能是图片太大，压缩一下再来。');
+    }
+  };
+  img.onerror = () => {
+    // 常见于 HEIC 等浏览器不认识的格式，给一条能走的路
+    notice('这张照片打不开，可能是格式不支持。换成 JPG 或 PNG，或从相册里另选一张。');
+  };
+  img.src = objectUrl;
+}
+
+/* ---- 光点层 ---- */
+function sizeCanvas() {
+  const rect = photoEl.getBoundingClientRect();
+  const w = Math.max(1, Math.round(rect.width));
+  const h = Math.max(1, Math.round(rect.height));
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  fx.width = Math.round(w * dpr);
+  fx.height = Math.round(h * dpr);
+  fx._w = w; fx._h = h; fx._dpr = dpr;
+}
+
+/* 画布按真实显示尺寸自适应：图片还没解码完时先跳过，等下一帧 */
+function ensureCanvas() {
+  const w = fx.clientWidth, h = fx.clientHeight;
+  if (w < 2 || h < 2) return false;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (fx._w !== w || fx._h !== h || fx._dpr !== dpr) {
+    fx._w = w; fx._h = h; fx._dpr = dpr;
+    fx.width = Math.round(w * dpr);
+    fx.height = Math.round(h * dpr);
+  }
+  return true;
+}
+
+function clearCanvas() {
+  const ctx = fx.getContext('2d');
+  ctx.clearRect(0, 0, fx.width, fx.height);
+}
+
+function drawDots(realBeat) {
+  if (!ensureCanvas()) return;
+  const ctx = fx.getContext('2d');
+  const dpr = fx._dpr;
+  const W = fx._w, H = fx._h;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  if (!state) return;
+
+  const pad = Math.min(W, H) * 0.08;
+  const notes = state.melody;
+  const total = beatToTime(CONFIG.beats);
+  let drawn = 0;
+
+  for (let i = 0; i < notes.length && drawn < 26; i++) {
+    const n = notes[i];
+    if (['pad', 'comp', 'bass', 'kick', 'snare', 'hat'].indexOf(n.layer) !== -1) continue;
+
+    const s = beatToTime(n.t);
+    const e = beatToTime(n.t + Math.max(0.5, n.dur) + 0.3);
+    if (realBeat < s || realBeat > e) continue;
+
+    const p = (realBeat - s) / Math.max(1e-3, e - s);
+    const alpha = Math.sin(Math.PI * clamp(p, 0, 1)) * 0.42 * (0.55 + n.vel * 0.8);
+    if (alpha <= 0.004) continue;
+
+    const x = pad + (s / total) * (W - pad * 2);
+    const y = H - pad - clamp((n.midi - 48) / 40, 0, 1) * (H - pad * 2);
+    const r = 2.4 + n.vel * 4.2;
+
+    ctx.fillStyle = 'rgba(38,34,32,' + (alpha * 0.62).toFixed(3) + ')';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    drawn++;
+  }
+}
+
+/* ---- 播放 / 停止 ---- */
+function resetPlayUI() {
+  playBtn.classList.remove('playing');
+  playBtn.setAttribute('aria-label', '播放');
+  track.classList.remove('on');
+  bar.style.transform = 'scaleX(0)';
+  cancelAnimationFrame(fxRaf);
+  clearCanvas();
+}
+
+function togglePlay() {
+  if (!state) return;
+  if (audio) {
+    stopAudio();
+    resetPlayUI();
+    return;
+  }
+  playBtn.classList.add('playing');
+  playBtn.setAttribute('aria-label', '停止');
+  track.classList.add('on');
+
+  playMelody(
+    state.melody,
+    state.params,
+    state.features,
+    (progress, realBeat) => {
+      bar.style.transform = 'scaleX(' + progress.toFixed(4) + ')';
+      drawDots(realBeat);
+    },
+    () => { resetPlayUI(); }
+  ).catch(() => {
+    stopAudio();
+    resetPlayUI();
+    notice('声音没能启动，再按一次播放试试。');
+  });
+}
+
+/* ---- 事件绑定 ---- */
+photoEl.addEventListener('load', () => { if (state) sizeCanvas(); });
+playBtn.addEventListener('click', togglePlay);
+againBtn.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0];
+  if (f) loadFile(f);
+  e.target.value = '';
+});
+// 取消选图 / 相机权限被拒：不报错，给一条能走的路
+fileInput.addEventListener('cancel', () => {
+  notice('没选到也没关系。想拍的时候再点一次；也可以直接从相册挑一张。');
+});
+
+['dragenter', 'dragover'].forEach(type => {
+  drop.addEventListener(type, e => {
+    e.preventDefault();
+    drop.classList.add('over');
+  });
+});
+['dragleave', 'drop'].forEach(type => {
+  drop.addEventListener(type, e => {
+    e.preventDefault();
+    drop.classList.remove('over');
+  });
+});
+drop.addEventListener('drop', e => {
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) loadFile(f);
+});
+
+// 舞台也支持直接拖入新照片
+['dragenter', 'dragover'].forEach(type => {
+  stage.addEventListener(type, e => e.preventDefault());
+});
+stage.addEventListener('drop', e => {
+  e.preventDefault();
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) loadFile(f);
+});
+
+window.addEventListener('resize', () => {
+  if (state) { sizeCanvas(); clearCanvas(); }
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && audio) { stopAudio(); resetPlayUI(); }
+});
+
+/* =========================================================================
+   磁带界面层：分页 / 今日小线索 / 组曲 / 封存 / 分享卡 / 连播过门
+   只做界面与编排，不碰上面四层与合成层
+   ========================================================================= */
+
+const SKEY = 'xqx.suite.v1';
+const SEALKEY = 'xqx.seal.v1';
+
+/* ---- 今日小线索 30 条：具体到能直接去拍 ---- */
+const CLUES = [
+  '街角便利店的塑料凳，被坐得发亮的那一条。',
+  '卷帘门下半截的锈，像地图上的海岸线。',
+  '电线杆上贴过又撕掉的招租广告，剩下一角纸边。',
+  '邻居门口那双晒褪色的拖鞋。',
+  '消防栓上被人用钥匙划的一道浅痕。',
+  '公交站牌下面，等车的人磨出来的脚印灰。',
+  '窗台外沿积的一层灰，被雨点打出小坑。',
+  '窗玻璃上贴过胶带，撕掉后留下的胶印。',
+  '晾在窗外的一只袜子，被风吹成鼓的。',
+  '窗框转角处的漆，鼓起一个小泡。',
+  '纱窗破的那个洞，边缘是毛的。',
+  '窗台上停着的一只空蝉蜕。',
+  '树皮裂开的地方，缝里长了一点绿。',
+  '树根把地砖顶起来的那一道弧。',
+  '叶子背面被虫咬出的镂空。',
+  '树干上凝住的一滴树脂。',
+  '树影落在墙上，边缘是毛的。',
+  '一根卡在树杈里的塑料袋。',
+  '阳光斜进来时，空气里浮着的尘。',
+  '玻璃杯在桌上投出的那圈亮边。',
+  '下午四点，墙上一条被窗格切碎的光。',
+  '水洼里倒过来的天空和电线。',
+  '门缝底下透出的一线光。',
+  '楼道声控灯的灯罩，里面积的小虫。',
+  '钥匙插进锁孔，磨出的那一圈亮。',
+  '楼道扶手被摸得最亮的那一段。',
+  '台阶边缘磨掉的角，露出下面的石子。',
+  '柏油路上的补丁，颜色比周围深一块。',
+  '地砖缝里长出的那一撮草。',
+  '被踩扁的口香糖，黑得像一颗小石子。'
+];
+
+/* ---- 日期工具 ---- */
+function todayKey(d) {
+  const x = d || new Date();
+  return x.getFullYear() + '-' +
+    String(x.getMonth() + 1).padStart(2, '0') + '-' +
+    String(x.getDate()).padStart(2, '0');
+}
+function dayOfYear(d) {
+  const x = d || new Date();
+  const start = new Date(x.getFullYear(), 0, 0);
+  return Math.floor((x - start) / 86400000);
+}
+function fmtDay(key) { return String(key).replace(/-/g, '·'); }
+function diffDays(a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 86400000); }
+
+/* ---- 分页 ---- */
+function showPage(name) {
+  ['home', 'player', 'suite', 'seal', 'share'].forEach(k => {
+    const el = $('page-' + k);
+    if (!el) return;
+    el.hidden = (k !== name);
+    el.classList.toggle('on', k === name);
+  });
+  // 回到今天时，投放卡片要重新露出来（选过照片后它曾被隐藏）
+  if (name === 'home' && drop) drop.hidden = false;
+  document.querySelectorAll('#tabs button').forEach(b => {
+    b.classList.toggle('on', b.dataset.page === name);
+  });
+  window.scrollTo(0, 0);
+}
+
+function stopEverything() {
+  if (audio) { stopAudio(); resetPlayUI(); }
+  suitePlaying = false;
+  const ss = $('stopSuite'), ps = $('playSuite');
+  if (ss) ss.hidden = true;
+  if (ps) ps.disabled = !readSuite().length;
+  const st = $('suiteTrack'), sn = $('suiteNow');
+  if (st) st.classList.remove('on');
+  if (sn) sn.textContent = '';
+  if ($('suiteBar')) $('suiteBar').style.transform = 'scaleX(0)';
+}
+
+document.querySelectorAll('#tabs button').forEach(b => {
+  b.addEventListener('click', () => {
+    stopEverything();
+    if (b.dataset.page === 'suite') renderSuite();
+    if (b.dataset.page === 'seal') renderSeal();
+    showPage(b.dataset.page);
+  });
+});
+
+/* ---- 首屏文案 ---- */
+function renderClue() {
+  const now = new Date();
+  $('todayDate').textContent = fmtDay(todayKey(now));
+  $('playerDate').textContent = fmtDay(todayKey(now));
+  $('todayNo').textContent = 'NO.' + String(dayOfYear(now)).padStart(3, '0');
+  $('clueText').textContent = CLUES[dayOfYear(now) % CLUES.length];
+}
+
+/* ---- 旋律指纹：只存生成参数，不存原图 ---- */
+function fingerprintCells(seed) {
+  const r = mulberry32((seed >>> 0) ^ 0x51F15EED);
+  const cells = [];
+  for (let i = 0; i < 25; i++) cells.push(r() < 0.52);
+  return cells;
+}
+function fpNode(seed) {
+  const box = document.createElement('span');
+  box.className = 'fp';
+  box.setAttribute('aria-hidden', 'true');
+  fingerprintCells(seed).forEach(on => {
+    const i = document.createElement('i');
+    if (on) i.className = 'on';
+    box.appendChild(i);
+  });
+  return box;
+}
+
+function fpOf(s, day) {
+  const p = s.params, f = s.features;
+  return {
+    id: day + '-' + (f.seed >>> 0).toString(36),
+    day: day,
+    seed: f.seed,
+    texture: f.texture,
+    sat: f.sat,
+    light: f.light,
+    density: p.density,
+    tempo: p.tempo,
+    rootMidi: p.rootMidi,
+    rootName: p.rootName,
+    modeKey: p.modeKey,
+    modeName: p.modeName,
+    intervals: p.intervals.slice(),
+    clue: $('clueText').textContent
+  };
+}
+function paramsOf(fp) {
+  return {
+    modeKey: fp.modeKey,
+    modeName: fp.modeName,
+    intervals: fp.intervals.slice(),
+    tempo: fp.tempo,
+    density: fp.density,
+    rootMidi: fp.rootMidi,
+    rootName: fp.rootName,
+    seconds: CONFIG.beats * 60 / fp.tempo
+  };
+}
+function melodyOf(fp) {
+  return arrange(generateMelody(paramsOf(fp), { seed: fp.seed, texture: fp.texture, sat: fp.sat }));
+}
+
+/* ---- 本机存储（隐私：只在这台设备上） ---- */
+function readSuite() {
+  try {
+    const raw = localStorage.getItem(SKEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) { return []; }
+}
+function writeSuite(arr) {
+  try { localStorage.setItem(SKEY, JSON.stringify(arr)); return true; }
+  catch (e) { notice('这个浏览器不允许本机存储，组曲这次存不住，但旋律还能听。'); return false; }
+}
+function readSeal() {
+  try {
+    const raw = localStorage.getItem(SEALKEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+function writeSeal(obj) {
+  try { localStorage.setItem(SEALKEY, JSON.stringify(obj)); return true; }
+  catch (e) { notice('这个浏览器不允许本机存储，这次封存没存上。'); return false; }
+}
+
+/* ---- 组曲列表 ---- */
+let dragFrom = -1;
+let suitePlaying = false;
+
+function clearOver() {
+  document.querySelectorAll('.row.over').forEach(el => el.classList.remove('over'));
+}
+
+function moveItem(idx, delta) {
+  const items = readSuite();
+  const to = idx + delta;
+  if (to < 0 || to >= items.length) return;
+  const [it] = items.splice(idx, 1);
+  items.splice(to, 0, it);
+  if (writeSuite(items)) renderSuite();
+}
+function reorder(from, to) {
+  if (!(from >= 0) || from === to) return;
+  const items = readSuite();
+  if (from >= items.length || to >= items.length) return;
+  const [it] = items.splice(from, 1);
+  items.splice(to, 0, it);
+  if (writeSuite(items)) { renderSuite(); notice('顺序已调好。'); }
+}
+function removeItem(idx) {
+  const items = readSuite();
+  items.splice(idx, 1);
+  if (writeSuite(items)) { renderSuite(); notice('已从组曲里取下。'); }
+}
+
+function suiteRow(it, idx, total) {
+  const li = document.createElement('li');
+  li.className = 'row';
+  li.draggable = true;
+  li.dataset.idx = String(idx);
+  li.appendChild(fpNode(it.seed));
+
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+  const b = document.createElement('b');
+  b.textContent = fmtDay(it.day) + ' · ' + it.modeName;
+  const sp = document.createElement('span');
+  sp.textContent = it.tempo + ' BPM · ' + it.rootName + ' · ' + (it.clue || '');
+  meta.appendChild(b);
+  meta.appendChild(sp);
+  li.appendChild(meta);
+
+  const ops = document.createElement('div');
+  ops.className = 'ops';
+  [['↑', -1, '上移'], ['↓', 1, '下移']].forEach(([txt, d, label]) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = txt;
+    btn.setAttribute('aria-label', label);
+    btn.disabled = (d < 0 && idx === 0) || (d > 0 && idx === total - 1);
+    btn.addEventListener('click', () => moveItem(idx, d));
+    ops.appendChild(btn);
+  });
+  const del = document.createElement('button');
+  del.type = 'button';
+  del.textContent = '×';
+  del.setAttribute('aria-label', '删除');
+  del.addEventListener('click', () => removeItem(idx));
+  ops.appendChild(del);
+  li.appendChild(ops);
+
+  li.addEventListener('dragstart', e => {
+    dragFrom = idx;
+    li.classList.add('dragging');
+    try {
+      e.dataTransfer.setData('text/plain', String(idx));
+      e.dataTransfer.effectAllowed = 'move';
+    } catch (err) { /* 某些移动浏览器不支持拖拽 */ }
+  });
+  li.addEventListener('dragend', () => {
+    li.classList.remove('dragging');
+    dragFrom = -1;
+    clearOver();
+  });
+  li.addEventListener('dragover', e => { e.preventDefault(); li.classList.add('over'); });
+  li.addEventListener('dragleave', () => li.classList.remove('over'));
+  li.addEventListener('drop', e => {
+    e.preventDefault();
+    li.classList.remove('over');
+    let from = dragFrom;
+    if (!(from >= 0)) {
+      try { from = parseInt(e.dataTransfer.getData('text/plain'), 10); } catch (err) { from = -1; }
+    }
+    reorder(from, idx);
+  });
+  return li;
+}
+
+function renderSuite() {
+  const list = $('suiteList');
+  const items = readSuite();
+  list.innerHTML = '';
+
+  if (!items.length) {
+    const li = document.createElement('li');
+    li.className = 'empty';
+    li.textContent = '还没有收进组曲的旋律。回到今天，听一段，再按「收进组曲」。';
+    list.appendChild(li);
+  } else {
+    items.forEach((it, idx) => {
+      if (idx > 0) {
+        const gap = diffDays(items[idx - 1].day, it.day);
+        if (gap > 1) {
+          const g = document.createElement('li');
+          g.className = 'gap';
+          g.textContent = '留白 ' + (gap - 1) + ' 天';
+          list.appendChild(g);
+        }
+      }
+      list.appendChild(suiteRow(it, idx, items.length));
+    });
+  }
+
+  const ps = $('playSuite');
+  ps.textContent = items.length ? '连播 ' + items.length + ' 章' : '连播';
+  ps.disabled = !items.length || suitePlaying;
+  $('stopSuite').hidden = !suitePlaying;
+}
+
+/* ---- 连播：每章 16 拍，章间两音过渡 + 两拍呼吸 + 鼓过门 ---- */
+async function playChapters(items, onProgress, onEnd) {
+  stopAudio();
+
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) {
+    onEnd();
+    notice('这个浏览器不支持网页音频，换用 Chrome 或 Safari 的新版本试试。');
+    return;
+  }
+
+  const ctx = new Ctx();
+  audio = { ctx, master: null, onProgress, onEnd, raf: 0, timer: 0 };
+
+  if (ctx.state === 'suspended') {
+    try { await ctx.resume(); } catch (e) { /* 下面统一判断 */ }
+  }
+  if (!audio || audio.ctx !== ctx) { try { ctx.close(); } catch (e) {} return; }
+  if (ctx.state !== 'running') {
+    stopAudio();
+    onEnd();
+    notice('浏览器暂时没允许发声，点一下页面空白处，再按连播试试。');
+    return;
+  }
+
+  const master = ctx.createGain();
+  master.gain.value = CONFIG.masterGain;
+
+  const tone = ctx.createBiquadFilter();
+  tone.type = 'lowpass';
+  tone.frequency.value = CONFIG.masterCutoff;
+  tone.Q.value = 0.6;
+
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -18;
+  comp.knee.value = 12;
+  comp.ratio.value = 2.5;
+  comp.attack.value = 0.012;
+  comp.release.value = 0.3;
+
+  const dry = ctx.createGain();
+  dry.gain.value = 1;
+  dry.connect(master);
+
+  const conv = ctx.createConvolver();
+  conv.buffer = makeReverbIR(ctx);
+  const wetBus = ctx.createGain();
+  wetBus.gain.value = 0.95;
+  wetBus.connect(conv);
+  conv.connect(master);
+
+  master.connect(tone);
+  tone.connect(comp);
+  comp.connect(ctx.destination);
+
+  const noise = makeNoiseBuffer(ctx);
+  const start = ctx.currentTime + 0.25;
+  const CH = 16;
+  const marks = [];
+  let cursor = 0;
+
+  items.forEach((it, i) => {
+    const spb = 60 / it.params.tempo;
+    const sat = it.sat == null ? 0.3 : it.sat;
+    const bodyBeats = beatToTime(CH);
+    marks.push({ t: cursor, index: i });
+
+    it.melody.forEach(n => {
+      if (n.t >= CH) return;
+      const d = Math.min(n.dur, CH - n.t);
+      const b0 = beatToTime(n.t);
+      const when = start + cursor + b0 * spb;
+      if (n.layer === 'kick' || n.layer === 'snare' || n.layer === 'hat') {
+        fireDrum(ctx, dry, n, when, noise);
+        return;
+      }
+      const sec = Math.max(0.04, (beatToTime(n.t + d) - b0) * spb);
+      fireVoice(ctx, dry, wetBus, n, when, sec, sat);
+    });
+
+    cursor += bodyBeats * spb;
+
+    if (i < items.length - 1) {
+      const next = items[i + 1];
+      const spbN = 60 / next.params.tempo;
+      const tonic = it.params.rootMidi + 12;
+      // 两音过渡：主音 + 上方五度，轻轻两句
+      fireVoice(ctx, dry, wetBus,
+        { t: 0, dur: 0, deg: 7, midi: tonic, vel: 0.30, layer: 'echo' },
+        start + cursor + 0.02, 0.55, sat);
+      fireVoice(ctx, dry, wetBus,
+        { t: 0, dur: 0, deg: 11, midi: tonic + 7, vel: 0.23, layer: 'echo' },
+        start + cursor + 0.36, 0.65, sat);
+      cursor += 1.05;
+      // 两拍呼吸
+      cursor += 2 * spbN;
+      // 鼓过门：四连音军鼓推进，接下一章
+      const step = spbN * 0.25;
+      for (let k = 0; k < 4; k++) {
+        fireDrum(ctx, dry, { layer: 'snare', vel: 0.34 + k * 0.15 }, start + cursor + k * step, noise);
+      }
+      cursor += 4 * step;
+    }
+  });
+
+  const total = Math.max(0.5, cursor);
+
+  const tick = () => {
+    if (!audio) return;
+    const elapsed = ctx.currentTime - start;
+    let ci = 0;
+    for (let i = 0; i < marks.length; i++) if (elapsed >= marks[i].t) ci = marks[i].index;
+    onProgress(clamp(elapsed / total, 0, 1), ci);
+    audio.raf = requestAnimationFrame(tick);
+  };
+
+  audio.master = master;
+  audio.raf = requestAnimationFrame(tick);
+
+  audio.timer = setTimeout(() => {
+    const cb = onEnd;
+    stopAudio();
+    cb();
+  }, (total + CONFIG.reverbSeconds * 0.7) * 1000);
+}
+
+function startSuite() {
+  const src = readSuite();
+  if (!src.length) return;
+  const items = src.map(it => ({
+    params: paramsOf(it),
+    melody: melodyOf(it),
+    sat: it.sat == null ? 0.3 : it.sat
+  }));
+
+  suitePlaying = true;
+  $('playSuite').disabled = true;
+  $('stopSuite').hidden = false;
+  $('suiteTrack').classList.add('on');
+  $('suiteNow').textContent = '正在放第 1 / ' + items.length + ' 章';
+
+  playChapters(
+    items,
+    (progress, idx) => {
+      $('suiteBar').style.transform = 'scaleX(' + progress.toFixed(4) + ')';
+      $('suiteNow').textContent = '正在放第 ' + (idx + 1) + ' / ' + items.length + ' 章';
+    },
+    () => {
+      suitePlaying = false;
+      $('suiteTrack').classList.remove('on');
+      $('suiteBar').style.transform = 'scaleX(0)';
+      $('suiteNow').textContent = '';
+      populateSuiteButtons();
+    }
+  ).catch(() => {
+    suitePlaying = false;
+    stopAudio();
+    populateSuiteButtons();
+    notice('连播没能启动，再按一次试试。');
+  });
+}
+
+function populateSuiteButtons() {
+  const items = readSuite();
+  const ps = $('playSuite');
+  ps.textContent = items.length ? '连播 ' + items.length + ' 章' : '连播';
+  ps.disabled = !items.length;
+  $('stopSuite').hidden = true;
+  suitePlaying = false;
+}
+
+/* ---- 封存：月末前只见封条 ---- */
+function lastDayOfMonth(d) { return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); }
+function sealCanOpen(seal) {
+  const now = new Date();
+  const cur = todayKey(now).slice(0, 7);
+  if (!seal || !seal.month) return false;
+  if (cur > seal.month) return true;
+  if (cur < seal.month) return false;
+  return now.getDate() >= lastDayOfMonth(now);
+}
+
+function sealNow() {
+  const now = new Date();
+  let items = readSuite();
+  if (!items.length && state) items = [fpOf(state, todayKey(now))];
+  if (!items.length) {
+    notice('还没有可封存的旋律：先去拍一张照片，或先把几章收进组曲。');
+    return;
+  }
+  const seal = { month: todayKey(now).slice(0, 7), sealedAt: now.getTime(), items: items };
+  if (writeSeal(seal)) {
+    notice('已封上 ' + items.length + ' 章。月底之前，只有封条。');
+    renderSeal();
+  }
+}
+
+function renderSeal() {
+  const box = $('sealBox');
+  const seal = readSeal();
+  box.innerHTML = '';
+
+  if (!seal) {
+    const p = document.createElement('p');
+    p.className = 'hint';
+    p.textContent = state
+      ? '把今天这一章封起来，或者先把几章收进组曲，再一起封。'
+      : '还没有可以封存的旋律。先去拍一张照片。';
+    box.appendChild(p);
+    const acts = document.createElement('div');
+    acts.className = 'acts';
+    const btn = document.createElement('button');
+    btn.className = 'btn btn-solid';
+    btn.type = 'button';
+    btn.textContent = '封存这一批';
+    btn.disabled = !state && !readSuite().length;
+    btn.addEventListener('click', sealNow);
+    acts.appendChild(btn);
+    box.appendChild(acts);
+    return;
+  }
+
+  const now = new Date();
+  const open = sealCanOpen(seal);
+  const last = lastDayOfMonth(now);
+  const left = Math.max(0, last - now.getDate());
+
+  const div = document.createElement('div');
+  div.className = 'seal';
+  const tag = document.createElement('span');
+  tag.className = 'seal-tag';
+  const ym = String(seal.month).split('-');
+  tag.textContent = '封存 · ' + ym[0] + ' 年 ' + Number(ym[1]) + ' 月';
+  const main = document.createElement('p');
+  main.className = 'seal-main';
+  main.textContent = seal.items.length + ' 章已封上';
+  const sub = document.createElement('p');
+  sub.className = 'seal-sub';
+  if (open) {
+    sub.textContent = '封条可以拆了。拆开之后能连着听，但照片不会回来——这里只留旋律指纹。';
+  } else if (seal.month !== todayKey(now).slice(0, 7)) {
+    sub.textContent = '这是 ' + seal.month + ' 的信封，要等到那个月的最后一天。';
+  } else {
+    sub.textContent = '还要等 ' + left + ' 天。期间它只是一张封条，你可以继续拍新的。';
+  }
+  const hr = document.createElement('hr');
+  hr.className = 'seal-tear';
+  div.appendChild(tag);
+  div.appendChild(main);
+  div.appendChild(sub);
+  div.appendChild(hr);
+  box.appendChild(div);
+
+  if (open) {
+    const acts = document.createElement('div');
+    acts.className = 'acts';
+
+    const openBtn = document.createElement('button');
+    openBtn.className = 'btn btn-solid';
+    openBtn.type = 'button';
+    openBtn.textContent = '拆开听';
+    openBtn.addEventListener('click', () => openSeal(seal));
+
+    const reBtn = document.createElement('button');
+    reBtn.className = 'btn';
+    reBtn.type = 'button';
+    reBtn.textContent = '重新封上';
+    reBtn.addEventListener('click', () => {
+      if (writeSeal(Object.assign({}, seal, { month: todayKey().slice(0, 7), sealedAt: Date.now() }))) {
+        notice('又封上了。');
+        renderSeal();
+      }
+    });
+
+    acts.appendChild(openBtn);
+    acts.appendChild(reBtn);
+    box.appendChild(acts);
+  }
+}
+
+function openSeal(seal) {
+  const box = $('sealBox');
+  const old = box.querySelectorAll('.list, .acts');
+  old.forEach(el => el.remove());
+
+  const list = document.createElement('ol');
+  list.className = 'list';
+  seal.items.forEach((it, idx) => list.appendChild(suiteRow(it, idx, seal.items.length)));
+  box.appendChild(list);
+
+  const acts = document.createElement('div');
+  acts.className = 'acts';
+  const playBtn = document.createElement('button');
+  playBtn.className = 'btn';
+  playBtn.type = 'button';
+  playBtn.textContent = '连播 ' + seal.items.length + ' 章';
+  playBtn.addEventListener('click', () => {
+    const items = seal.items.map(it => ({
+      params: paramsOf(it),
+      melody: melodyOf(it),
+      sat: it.sat == null ? 0.3 : it.sat
+    }));
+    suitePlaying = true;
+    playBtn.disabled = true;
+    playChapters(
+      items,
+      () => {},
+      () => { playBtn.disabled = false; suitePlaying = false; }
+    ).catch(() => { playBtn.disabled = false; suitePlaying = false; });
+  });
+  acts.appendChild(playBtn);
+  box.appendChild(acts);
+  notice('拆开了。这些只有旋律，没有照片。');
+}
+
+/* ---- 分享卡 ---- */
+function wrapText(g, text, x, y, maxW, lineH) {
+  let line = '';
+  for (const ch of String(text)) {
+    if (g.measureText(line + ch).width > maxW && line) {
+      g.fillText(line, x, y);
+      y += lineH;
+      line = ch;
+    } else {
+      line += ch;
+    }
+  }
+  if (line) { g.fillText(line, x, y); y += lineH; }
+  return y;
+}
+
+function drawCard() {
+  const cv = $('cardCanvas'), g = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+
+  const PAPER = '#EFE9DE', SHEET = '#FBF8F2', INK = '#262220';
+  const PENCIL = '#7C7367', FAINT = '#B7AD9B', RULE = '#E4DCCB';
+  const BLUE = '#2B4C86', RED = '#B23A2E';
+  const KAI = '"Kaiti SC","STKaiti","KaiTi","SimSun",serif';
+  const SONG = '"Songti SC","SimSun","STSong",serif';
+
+  // 一张纸 + 一张压在上面的相纸
+  g.fillStyle = PAPER;
+  g.fillRect(0, 0, W, H);
+  g.fillStyle = SHEET;
+  g.fillRect(44, 52, 812, 1100);
+  g.strokeStyle = RULE;
+  g.lineWidth = 1;
+  g.strokeRect(44.5, 52.5, 811, 1099);
+
+  // 上缘一段半透明胶带
+  g.save();
+  g.translate(150, 60);
+  g.rotate(-0.05);
+  g.fillStyle = 'rgba(205,195,171,.55)';
+  g.fillRect(-72, -13, 144, 26);
+  g.restore();
+
+  g.textBaseline = 'alphabetic';
+  const day = state ? fmtDay(state.day) : fmtDay(todayKey());
+  const issue = 'NO.' + String(dayOfYear(new Date())).padStart(3, '0');
+
+  // 日期
+  g.fillStyle = PENCIL;
+  g.font = '400 19px ' + SONG;
+  g.fillText(day, 86, 128);
+
+  // 红编号章
+  g.save();
+  g.translate(754, 114);
+  g.rotate(-0.03);
+  g.globalAlpha = 0.78;
+  g.strokeStyle = RED;
+  g.lineWidth = 1.5;
+  g.strokeRect(-60, -17, 120, 34);
+  g.fillStyle = RED;
+  g.font = '400 18px ' + SONG;
+  g.textAlign = 'center';
+  g.fillText(issue, 0, 6);
+  g.restore();
+
+  // 标题：宋体，手工加字距
+  g.fillStyle = INK;
+  g.font = '400 40px ' + SONG;
+  g.textAlign = 'left';
+  let tx = 86;
+  for (const ch of '小确幸') { g.fillText(ch, tx, 210); tx += g.measureText(ch).width + 6; }
+
+  // 刊头细线
+  g.strokeStyle = RULE;
+  g.beginPath();
+  g.moveTo(86, 238.5);
+  g.lineTo(814, 238.5);
+  g.stroke();
+
+  // 照片：左对齐贴在一张白相纸上，按原比例，不裁切
+  const hasImg = state && state.img && (state.img.naturalWidth || state.img.width);
+  const iw = hasImg ? (state.img.naturalWidth || state.img.width) : 3;
+  const ih = hasImg ? (state.img.naturalHeight || state.img.height) : 4;
+  const fit = Math.min(600 / iw, 540 / ih);
+  const pw = iw * fit, ph = ih * fit;
+  const px = 86, py = 264;
+  if (hasImg) {
+    g.save();
+    g.shadowColor = 'rgba(72,56,34,.2)';
+    g.shadowBlur = 14;
+    g.shadowOffsetY = 5;
+    g.fillStyle = '#B9AE9B';
+    g.fillRect(px, py, pw, ph);
+    g.restore();
+    g.drawImage(state.img, px, py, pw, ph);
+    g.strokeStyle = 'rgba(72,56,34,.1)';
+    g.strokeRect(px + .5, py + .5, pw - 1, ph - 1);
+  }
+
+  // 右侧图注：像画册里的说明文字，紧贴照片右缘
+  const p = state ? state.params : null;
+  const secs = p ? Math.round(CONFIG.beats * 60 / p.tempo) : 0;
+  const notes = p ? [p.rootName + ' ' + p.modeName, p.tempo + ' BPM', '密度 ' + p.density.toFixed(2), secs + ' 秒'] : [];
+  g.textAlign = 'left';
+  g.fillStyle = PENCIL;
+  g.font = '400 19px ' + SONG;
+  notes.forEach((s, i) => g.fillText(s, px + pw + 34, 312 + i * 31));
+
+  // 一句人话：手写蓝笔
+  let y = Math.max(px + ph + 96, 838);
+  g.fillStyle = BLUE;
+  g.font = '400 24px ' + KAI;
+  y = wrapText(g, $('mood').textContent || '', 86, y, 728, 36);
+
+  // 一条细线收住
+  g.strokeStyle = RULE;
+  g.beginPath();
+  g.moveTo(86, y + 10);
+  g.lineTo(814, y + 10);
+  g.stroke();
+  y += 46;
+
+  // 指纹方块
+  if (state) {
+    const cells = fingerprintCells(state.features.seed);
+    const cell = 10, gap = 3;
+    cells.forEach((on, i) => {
+      const cx = 86 + (i % 5) * (cell + gap);
+      const cy = y + Math.floor(i / 5) * (cell + gap);
+      g.fillStyle = on ? INK : RULE;
+      g.fillRect(cx, cy, cell, cell);
+    });
+  }
+
+  // 今日小线索
+  g.fillStyle = PENCIL;
+  g.font = '400 13px ' + SONG;
+  let lx = 200;
+  for (const ch of '今天可以拍') { g.fillText(ch, lx, y + 12); lx += g.measureText(ch).width + 6; }
+  g.fillStyle = BLUE;
+  g.font = '400 21px ' + KAI;
+  wrapText(g, $('clueText').textContent || '', 200, y + 50, 590, 32);
+
+  // 页脚
+  g.strokeStyle = RULE;
+  g.lineWidth = 1;
+  g.setLineDash([4, 4]);
+  g.beginPath();
+  g.moveTo(86, 1102);
+  g.lineTo(814, 1102);
+  g.stroke();
+  g.setLineDash([]);
+  g.fillStyle = PENCIL;
+  g.font = '400 15px ' + SONG;
+  g.fillText('照片只在你的设备上处理，不会上传。', 86, 1132);
+}
+
+function exportCard() {
+  const cv = $('cardCanvas');
+  const name = 'xiaojuexing-' + todayKey() + '.png';
+  try {
+    if (cv.toBlob) {
+      cv.toBlob(b => {
+        if (!b) { notice('图片没生成成功，长按卡片截图也可以。'); return; }
+        const url = URL.createObjectURL(b);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        notice('图片已导出。长按卡片也能直接存到相册。');
+      }, 'image/png');
+    } else {
+      const a = document.createElement('a');
+      a.href = cv.toDataURL('image/png');
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+  } catch (e) {
+    notice('这个浏览器不让直接导出，长按卡片截图也可以。');
+  }
+}
+
+/* ---- 页面按钮 ---- */
+$('backHome').addEventListener('click', () => {
+  stopEverything();
+  showPage('home');
+});
+
+$('keepBtn').addEventListener('click', () => {
+  if (!state) return;
+  const day = state.day || todayKey();
+  const items = readSuite();
+  const fp = fpOf(state, day);
+  if (items.some(x => x.id === fp.id)) {
+    notice('这一章已经在组曲里了。');
+    return;
+  }
+  items.push(fp);
+  if (writeSuite(items)) notice('已收进组曲，现在有 ' + items.length + ' 章。');
+});
+
+$('shareBtn').addEventListener('click', () => {
+  if (!state) return;
+  drawCard();
+  showPage('share');
+});
+
+$('backToPlayer').addEventListener('click', () => showPage('player'));
+$('backPlayer2').addEventListener('click', () => showPage('player'));
+$('exportCard').addEventListener('click', exportCard);
+
+$('playSuite').addEventListener('click', () => {
+  if (suitePlaying) return;
+  startSuite();
+});
+$('stopSuite').addEventListener('click', () => {
+  stopEverything();
+  renderSuite();
+});
+
+/* ---- 启动 ---- */
+renderClue();
+renderSuite();
+renderSeal();
+showPage('home');
+</script>
+</body>
+</html>

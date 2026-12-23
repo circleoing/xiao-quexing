@@ -1,0 +1,15 @@
+# 依赖与日志
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+
+# 渲染产物与中间帧（成品 video/demo.mp4 已入库，其余不提交）
+renders/
+shots/
+*.mp4
+!video/demo.mp4
+
+# 体积大且涉及系统字体授权，按 video/README.md 在本地补齐
+video/assets/*.ttf
+video/assets/bgm.wav

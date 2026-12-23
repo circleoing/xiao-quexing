@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>小确幸 · 演示</title>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<style>
+  @font-face{font-family:'QXKai';src:url('assets/kai.ttf') format('truetype');font-display:block;}
+  @font-face{font-family:'QXSong';src:url('assets/song.ttf') format('truetype');font-display:block;}
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{width:1080px;height:1920px;overflow:hidden;background:#F3EFE7;}
+  body{
+    font-family:"QXSong",serif;
+    -webkit-font-smoothing:antialiased;
+    --paper:#F3EFE7; --sheet:#FBF8F2; --ink:#262220;
+    --pencil:#7C7367; --faint:#B7AD9B; --blue:#2B4C86; --red:#B23A2E;
+  }
+  #root{position:relative;width:1080px;height:1920px;overflow:hidden;background:var(--paper);}
+  .grain{
+    position:absolute;inset:0;z-index:60;pointer-events:none;opacity:.05;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/><feColorMatrix type='saturate' values='0'/></filter><rect width='220' height='220' filter='url(%23n)' opacity='.55'/></svg>");
+  }
+  .scene{position:absolute;inset:0;opacity:0;}
+
+  /* 顶部一条极细进度 */
+  #prog{position:absolute;left:0;top:0;height:3px;width:100%;background:rgba(38,34,32,.09);z-index:58;}
+  #progfill{height:100%;width:0;background:rgba(38,34,32,.32);}
+
+  /* 页眉 */
+  .eyebrow{
+    position:absolute;left:150px;top:96px;
+    font-family:"QXKai",serif;font-size:25px;letter-spacing:.16em;color:var(--pencil);
+  }
+  .eyebrow em{font-style:normal;color:var(--faint);letter-spacing:.1em;}
+  .eyebrow i{display:inline-block;width:52px;height:1px;background:var(--faint);vertical-align:middle;margin:0 16px 6px 0;opacity:.8;}
+
+  /* 手机 */
+  .phone-wrap{position:absolute;left:0;right:0;top:146px;display:flex;justify-content:center;perspective:1700px;}
+  .phone{
+    width:680px;overflow:hidden;background:var(--sheet);
+    box-shadow:0 46px 90px -56px rgba(72,56,34,.62), 0 2px 6px rgba(72,56,34,.14);
+    transform-origin:50% 50%;
+  }
+  .phone img{display:block;width:100%;transform-origin:50% 50%;}
+
+  /* 字幕 */
+  .cap{
+    position:absolute;left:96px;right:96px;top:1692px;text-align:center;
+    font-size:43px;letter-spacing:.05em;color:var(--ink);line-height:1.34;
+  }
+  .cap .u{color:var(--blue);font-family:"QXKai",serif;}
+  .note{
+    position:absolute;left:110px;right:110px;top:1786px;text-align:center;
+    font-size:26px;letter-spacing:.05em;color:var(--pencil);line-height:1.5;
+  }
+  .ch{display:inline-block;}
+  .scrim{position:absolute;left:0;right:0;bottom:0;height:430px;pointer-events:none;
+    background:linear-gradient(to bottom, rgba(243,239,231,0) 0%, rgba(243,239,231,.88) 44%, #F3EFE7 80%);}
+
+  /* 全幅特效层 */
+  #fx{position:absolute;inset:0;z-index:40;pointer-events:none;}
+  .finger{
+    position:absolute;left:0;top:0;width:56px;height:56px;border-radius:50%;
+    background:rgba(38,34,32,.10);border:1.5px solid rgba(38,34,32,.30);
+    display:flex;align-items:center;justify-content:center;opacity:0;
+  }
+  .finger s{display:block;width:15px;height:15px;border-radius:50%;background:rgba(38,34,32,.62);}
+  .ring{position:absolute;left:0;top:0;width:56px;height:56px;border-radius:50%;
+    border:2px solid rgba(178,58,46,.5);opacity:0;}
+  .draw{position:absolute;left:0;top:0;width:210px;height:210px;opacity:0;}
+
+  /* 片头 */
+  .title{position:absolute;left:0;right:0;top:762px;text-align:center;
+    font-family:"QXKai",serif;font-size:152px;letter-spacing:.15em;color:var(--ink);}
+  .title span{display:inline-block;}
+  .subtitle{position:absolute;left:0;right:0;top:998px;text-align:center;
+    font-size:46px;letter-spacing:.07em;color:var(--ink);}
+  .rule{position:absolute;left:50%;top:1092px;width:186px;height:1px;background:var(--pencil);opacity:.5;margin-left:-93px;transform-origin:center;}
+  .kicker{position:absolute;left:0;right:0;top:1156px;text-align:center;
+    font-size:25px;letter-spacing:.2em;color:var(--pencil);}
+  .stamp-intro{
+    position:absolute;right:110px;top:120px;width:132px;height:40px;
+    border:1px solid var(--red);color:var(--red);
+    font-family:"QXKai",serif;font-size:19px;letter-spacing:.1em;
+    display:flex;align-items:center;justify-content:center;
+  }
+
+  /* 初衷 */
+  #b1,#b2,#b3{
+    position:absolute;left:150px;right:150px;top:640px;opacity:0;
+    font-size:70px;line-height:1.42;letter-spacing:.04em;color:var(--ink);
+  }
+  #b3{font-size:64px;}
+  .b-note{
+    position:absolute;left:150px;right:150px;top:1620px;text-align:left;opacity:0;
+    font-family:"QXKai",serif;font-size:34px;letter-spacing:.05em;color:var(--pencil);
+  }
+  #grid{position:absolute;left:0;right:0;top:990px;display:grid;
+    grid-template-columns:repeat(12,44px);gap:12px;justify-content:center;}
+  #grid i{width:44px;height:44px;background:#CFC5B2;opacity:0;position:relative;}
+  .gr-cir{
+    position:absolute;left:-10px;top:-10px;width:64px;height:64px;
+    border:3px solid var(--red);border-radius:47% 53% 51% 49% / 52% 48% 52% 48%;
+    transform:rotate(-7deg) scale(0);opacity:0;
+  }
+
+  /* 封存标 */
+  .seal-tag{
+    position:absolute;right:110px;top:118px;padding:9px 18px;
+    border:2px solid var(--red);color:var(--red);opacity:0;
+    font-family:"QXKai",serif;font-size:26px;letter-spacing:.18em;
+    transform:rotate(-4deg);
+  }
+  /* 标签 */
+  .tag{
+    position:absolute;left:150px;top:186px;opacity:0;
+    border:1px solid rgba(38,34,32,.24);padding:9px 16px;
+    font-size:22px;letter-spacing:.12em;color:var(--pencil);
+  }
+
+  /* 宽屏 */
+  .wide-wrap{position:absolute;left:0;right:0;top:404px;display:flex;justify-content:center;perspective:1700px;}
+  .wide-card{width:964px;transform-style:preserve-3d;
+    box-shadow:0 60px 110px -70px rgba(72,56,34,.7), 0 2px 8px rgba(72,56,34,.14);}
+  .wide-card img{display:block;width:100%;}
+
+  /* 片尾 */
+  .end1{position:absolute;left:96px;right:96px;top:748px;text-align:center;font-size:46px;letter-spacing:.05em;color:var(--ink);}
+  .end2{position:absolute;left:0;right:0;top:852px;text-align:center;font-size:31px;letter-spacing:.03em;color:var(--blue);}
+  .end-rule{position:absolute;left:50%;top:944px;width:164px;height:1px;background:var(--pencil);opacity:.5;margin-left:-82px;transform-origin:center;}
+  .end3{position:absolute;left:0;right:0;top:998px;text-align:center;
+    font-family:"QXKai",serif;font-size:44px;letter-spacing:.1em;color:var(--pencil);}
+  .end4{position:absolute;left:0;right:0;top:1090px;text-align:center;
+    font-size:23px;letter-spacing:.18em;color:var(--faint);}
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="108" data-width="1080" data-height="1920">
+
+  <!-- 1 片头 -->
+  <section class="scene" id="s1">
+    <div class="title"><span>小</span><span>确</span><span>幸</span></div>
+    <div class="subtitle">把一张照片，听成一段旋律</div>
+    <div class="rule" id="rule1"></div>
+    <div class="kicker">TRAE 大学生创造力大赛 · 校园生活</div>
+    <div class="stamp-intro" id="stamp1">NO.356</div>
+  </section>
+
+  <!-- 2 初衷 -->
+  <section class="scene" id="s2">
+    <div id="b1">手机相册里，<br>躺着几千张照片。</div>
+    <div id="b2">我们很少<br>再打开它。</div>
+    <div id="b3">照片留住了画面，<br>留不住那天的心情。</div>
+    <div class="b-note" id="bnote">我不懂乐理，也写不出一首曲子。</div>
+    <div id="grid"></div>
+  </section>
+
+  <!-- 3 拍 -->
+  <section class="scene" id="s3">
+    <div class="eyebrow"><i></i><em>01 / 06</em>　拍</div>
+    <div class="phone-wrap"><div class="phone" id="ph3"><img src="assets/home.png" alt="" /></div></div>
+    <div class="cap" id="cap3">选一张今天拍的照片，<span class="u">放进相纸就好</span>。</div>
+    <div class="note" id="note3">不用挑歌，不用调音色。</div>
+  </section>
+
+  <!-- 4 听 -->
+  <section class="scene" id="s4">
+    <div class="eyebrow"><i></i><em>02 / 06</em>　听</div>
+    <div class="phone-wrap"><div class="phone" id="ph4"><img src="assets/player.png" alt="" /></div></div>
+    <div class="scrim"></div>
+    <div class="cap" id="cap4">颜色、明暗、纹路，<span class="u">当场算成一段旋律</span>。</div>
+    <div class="note" id="note4">同一张照片，永远是同一段。不联网，也不生成音频文件。</div>
+  </section>
+
+  <!-- 5 收 -->
+  <section class="scene" id="s5">
+    <div class="eyebrow"><i></i><em>03 / 06</em>　收</div>
+    <div class="phone-wrap"><div class="phone" id="ph5"><img src="assets/suite.png" alt="" /></div></div>
+    <div class="cap" id="cap5">每天的旋律收进组曲，<span class="u">连起来听</span>。</div>
+    <div class="note" id="note5">可以拖拽排序；点连播，两音过渡、两拍呼吸。</div>
+  </section>
+
+  <!-- 6 封 -->
+  <section class="scene" id="s6">
+    <div class="eyebrow"><i></i><em>04 / 06</em>　封</div>
+    <div class="phone-wrap"><div class="phone" id="ph6"><img src="assets/seal.png" alt="" /></div></div>
+    <div class="seal-tag" id="stamp6">已封存</div>
+    <div class="cap" id="cap6">月末把它封进纸袋，<span class="u">贴上封条</span>。</div>
+    <div class="note" id="note6">下个月才拆。</div>
+  </section>
+
+  <!-- 7 分享 -->
+  <section class="scene" id="s7">
+    <div class="eyebrow"><i></i><em>05 / 06</em>　分享</div>
+    <div class="tag" id="tag7">PNG · 900 × 1200</div>
+    <div class="phone-wrap"><div class="phone" id="ph7"><img src="assets/share.png" alt="" /></div></div>
+    <div class="cap" id="cap7">生成一张纸感分享卡，带日期与编号。</div>
+    <div class="note" id="note7">一键导出 PNG，发给谁都不会被压缩糊。</div>
+  </section>
+
+  <!-- 8 电脑 -->
+  <section class="scene" id="s8">
+    <div class="eyebrow"><i></i><em>06 / 06</em>　电脑</div>
+    <div class="wide-wrap"><div class="wide-card" id="wide"><img src="assets/wide.png" alt="" /></div></div>
+    <div class="cap" id="cap8">电脑上，它是<span class="u">摊开的一本画册</span>。</div>
+    <div class="note" id="note8">手机竖着，桌面横着，同一份文件。</div>
+  </section>
+
+  <!-- 9 片尾 -->
+  <section class="scene" id="s9">
+    <div class="end1" id="end1">照片只在你的设备上处理，不会上传。</div>
+    <div class="end2" id="end2">37rao2gqkscmmp19rgg.traesite.cn</div>
+    <div class="end-rule" id="rule9"></div>
+    <div class="end3" id="end3">小确幸 · 2026</div>
+    <div class="end4" id="end4">TRAE 大学生创造力大赛 · 校园生活</div>
+  </section>
+
+  <div id="fx">
+    <div class="finger" id="fg3"><s></s></div>
+    <div class="ring" id="rg3a"></div>
+    <div class="ring" id="rg3b"></div>
+    <div class="finger" id="fg4"><s></s></div>
+    <div class="ring" id="rg4"></div>
+    <div class="draw" id="dr4">
+      <svg viewBox="0 0 210 210" width="210" height="210">
+        <ellipse cx="105" cy="105" rx="86" ry="80" fill="none" stroke="#B23A2E" stroke-width="3"
+                 stroke-linecap="round" transform="rotate(-8 105 105)"/>
+      </svg>
+    </div>
+    <div class="ring" id="pl4a"></div>
+    <div class="ring" id="pl4b"></div>
+  </div>
+
+  <div class="grain"></div>
+  <div id="prog"><div id="progfill"></div></div>
+
+  <audio id="bgm" data-start="0" data-duration="108" data-track-index="9" src="assets/bgm.wav" data-volume="1.0"></audio>
+</div>
+
+<script>
+  window.__timelines = window.__timelines || {};
+  const tl = gsap.timeline({ paused: true });
+
+  /* ---- 逐字拆分：让字幕一行一行长出来 ---- */
+  function splitChars(root) {
+    const walk = (node) => {
+      [...node.childNodes].forEach((n) => {
+        if (n.nodeType === 3) {
+          const frag = document.createDocumentFragment();
+          [...n.textContent].forEach((ch) => {
+            const s = document.createElement('span');
+            s.className = 'ch';
+            s.textContent = ch;
+            frag.appendChild(s);
+          });
+          n.replaceWith(frag);
+        } else if (n.nodeType === 1) walk(n);
+      });
+    };
+    walk(root);
+  }
+  ['#cap3','#cap4','#cap5','#cap6','#cap7','#cap8','#b1','#b2','#b3','#end1']
+    .forEach((sel) => splitChars(document.querySelector(sel)));
+
+  /* ---- 初衷段：相册网格 ---- */
+  const grid = document.getElementById('grid');
+  for (let i = 0; i < 120; i++) grid.appendChild(document.createElement('i'));
+  const tiles = [...grid.children];
+  const circled = document.createElement('span');
+  circled.className = 'gr-cir';
+  /* 圈挂在网格层上，避免继承方块的透明度 */
+  const GW = 12 * 44 + 11 * 12;
+  circled.style.left = ((1080 - GW) / 2 + 6 * 56 - 10) + 'px';
+  circled.style.top = (5 * 56 - 10) + 'px';
+  grid.appendChild(circled);
+
+  /* ---- 关键坐标（1080×1920 画布内） ---- */
+  const PHONE = { x: 200, y: 146, w: 680, h: 1471.4 };
+  const at = (fx, fy) => ({
+    x: PHONE.x + fx * PHONE.w,
+    y: PHONE.y + fy * PHONE.h
+  });
+  const tapSheet = at(0.5, 0.52);      // 首屏空相纸中心
+  const tapPlay  = at(0.122, 0.813);   // 播放键圆心
+
+  /* ---- 片头 ---- */
+  tl.set('#s1', { opacity: 1 }, 0);
+  tl.from('#s1 .title span', { y: 84, opacity: 0, duration: 1.0, ease: 'power3.out', stagger: 0.14 }, 0.25);
+  tl.from('.subtitle', { y: 36, opacity: 0, duration: 0.85, ease: 'power2.out' }, 1.25);
+  tl.from('#rule1', { scaleX: 0, duration: 0.8, ease: 'expo.out' }, 1.85);
+  tl.from('.kicker', { y: 20, opacity: 0, duration: 0.75, ease: 'sine.out' }, 2.15);
+  tl.from('#stamp1', { scale: 1.7, rotation: -10, opacity: 0, duration: 0.62, ease: 'back.out(2)' }, 2.55);
+
+  /* ---- 转场：双层交叉 + 轻微视差 ---- */
+  function cross(t, prev, next) {
+    tl.to(prev, { opacity: 0, duration: 0.62, ease: 'power2.inOut' }, t);
+    tl.fromTo(next, { opacity: 0, scale: 1.022 }, { opacity: 1, scale: 1, duration: 0.62, ease: 'power2.inOut' }, t);
+  }
+
+  /* ---- 初衷 ---- */
+  tl.fromTo('#b1', { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.8, ease: 'power2.out' }, 10.0);
+  tl.from('#b1 .ch', { opacity: 0, y: 30, duration: 0.62, ease: 'power3.out', stagger: 0.028 }, 10.0);
+  tl.to(tiles, { opacity: 1, duration: 0.5, ease: 'sine.out', stagger: 0.0045 }, 12.55);
+  tl.to('#b1', { opacity: 0, y: -22, duration: 0.5, ease: 'power2.in' }, 15.55);
+  tl.fromTo('#b2', { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.7, ease: 'power2.out' }, 15.7);
+  tl.from('#b2 .ch', { opacity: 0, y: 26, duration: 0.55, ease: 'power3.out', stagger: 0.05 }, 15.7);
+  tl.to('#b2', { opacity: 0, y: -22, duration: 0.5, ease: 'power2.in' }, 18.35);
+  tl.fromTo('#b3', { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.75, ease: 'power2.out' }, 18.5);
+  tl.from('#b3 .ch', { opacity: 0, y: 26, duration: 0.6, ease: 'power3.out', stagger: 0.024 }, 18.5);
+  tl.to(tiles, {
+    opacity: 0.09, duration: 0.9, ease: 'power2.inOut',
+    stagger: { each: 0.0022, from: 'center' }
+  }, 20.95);
+  tl.fromTo(circled, { scale: 0, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.5, ease: 'back.out(3)' }, 22.35);
+  tl.fromTo('#bnote', { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: 0.75, ease: 'sine.out' }, 23.5);
+
+  /* ---- 01 拍 ---- */
+  tl.from('#s3 .eyebrow', { x: -34, opacity: 0, duration: 0.62, ease: 'power2.out' }, 27.4);
+  tl.from('#ph3', { y: 96, opacity: 0, scale: 0.985, duration: 1.05, ease: 'power3.out' }, 27.5);
+  tl.from('#cap3 .ch', { opacity: 0, y: 20, duration: 0.5, ease: 'power2.out', stagger: 0.022 }, 28.7);
+  tl.set('#fg3', { x: tapSheet.x - 28, y: tapSheet.y - 28 }, 30.3);
+  tl.fromTo('#fg3', { opacity: 0, scale: 0.35 }, { opacity: 1, scale: 1, duration: 0.42, ease: 'back.out(2)', immediateRender: false }, 30.3);
+  tl.fromTo('#rg3a', { opacity: 0.75, scale: 0.55 }, { opacity: 0, scale: 2.5, duration: 0.85, ease: 'power2.out', immediateRender: false }, 31.05);
+  tl.fromTo('#rg3b', { opacity: 0.6, scale: 0.55 }, { opacity: 0, scale: 2.5, duration: 0.85, ease: 'power2.out', immediateRender: false }, 31.75);
+  tl.from('#note3', { opacity: 0, y: 18, duration: 0.7, ease: 'sine.out' }, 32.7);
+  tl.to('#ph3', { scale: 1.045, duration: 7.2, ease: 'none' }, 31.0);
+  tl.to('#fg3', { opacity: 0, scale: 0.8, duration: 0.5, ease: 'power2.in' }, 37.6);
+  tl.to('#s3 .eyebrow', { opacity: 0, duration: 0.5, ease: 'power2.in' }, 32.4);
+
+  /* ---- 02 听 ---- */
+  tl.from('#s4 .eyebrow', { x: -34, opacity: 0, duration: 0.62, ease: 'power2.out' }, 40.4);
+  tl.from('#ph4', { y: 96, opacity: 0, scale: 0.985, duration: 1.05, ease: 'power3.out' }, 40.5);
+  tl.from('#cap4 .ch', { opacity: 0, y: 20, duration: 0.5, ease: 'power2.out', stagger: 0.022 }, 41.7);
+  tl.set('#fg4', { x: tapPlay.x - 28, y: tapPlay.y - 28 }, 42.9);
+  tl.fromTo('#fg4', { opacity: 0, scale: 0.35 }, { opacity: 1, scale: 1, duration: 0.42, ease: 'back.out(2)', immediateRender: false }, 42.9);
+  tl.fromTo('#rg4', { opacity: 0.75, scale: 0.55 }, { opacity: 0, scale: 2.6, duration: 0.85, ease: 'power2.out', immediateRender: false }, 43.65);
+  tl.to('#fg4', { opacity: 0, duration: 0.4, ease: 'power2.in' }, 44.35);
+  /* 推到全幅特写：播放键落到画面左侧三分之一、中线偏下 */
+  tl.to('#ph4', { x: 60, y: -415, scale: 1.55, duration: 1.5, ease: 'power2.inOut' }, 44.5);
+  tl.fromTo('#dr4', { x: 107, y: 1085, opacity: 0, scale: 0.86 },
+                   { opacity: 1, scale: 1, duration: 0.5, ease: 'power2.out', immediateRender: false }, 46.05);
+  tl.fromTo('#pl4a', { x: 174, y: 1152, opacity: 0.7, scale: 0.5 },
+                    { opacity: 0, scale: 3.0, duration: 1.05, ease: 'power2.out', immediateRender: false }, 46.7);
+  tl.fromTo('#pl4b', { x: 174, y: 1152, opacity: 0.55, scale: 0.5 },
+                    { opacity: 0, scale: 3.0, duration: 1.05, ease: 'power2.out', immediateRender: false }, 47.5);
+  tl.from('#note4', { opacity: 0, y: 18, duration: 0.75, ease: 'sine.out' }, 49.2);
+  tl.to('#ph4', { x: 60, y: -438, scale: 1.61, duration: 7.0, ease: 'none' }, 48.3);
+  tl.to('#dr4', { opacity: 0, duration: 0.6, ease: 'power2.in' }, 54.6);
+  tl.to('#s4 .eyebrow', { opacity: 0, duration: 0.45, ease: 'power2.in' }, 44.3);
+
+  /* ---- 03 收 ---- */
+  tl.from('#s5 .eyebrow', { x: -34, opacity: 0, duration: 0.62, ease: 'power2.out' }, 56.4);
+  tl.from('#ph5', { y: 96, opacity: 0, rotationY: -9, duration: 1.15, ease: 'power3.out' }, 56.5);
+  tl.from('#cap5 .ch', { opacity: 0, y: 20, duration: 0.5, ease: 'power2.out', stagger: 0.024 }, 57.7);
+  tl.from('#note5', { opacity: 0, y: 18, duration: 0.75, ease: 'sine.out' }, 59.4);
+  tl.to('#ph5', { scale: 1.04, duration: 6.4, ease: 'none' }, 58.6);
+  tl.to('#s5 .eyebrow', { opacity: 0, duration: 0.5, ease: 'power2.in' }, 60.4);
+
+  /* ---- 04 封 ---- */
+  tl.from('#s6 .eyebrow', { x: -34, opacity: 0, duration: 0.62, ease: 'power2.out' }, 66.4);
+  tl.from('#ph6', { y: 96, opacity: 0, scale: 0.985, duration: 1.05, ease: 'power3.out' }, 66.5);
+  tl.from('#cap6 .ch', { opacity: 0, y: 20, duration: 0.5, ease: 'power2.out', stagger: 0.024 }, 67.5);
+  tl.fromTo('#stamp6', { y: -130, scale: 1.9, rotation: -14, opacity: 0 },
+    { y: 0, scale: 1, rotation: -4, opacity: 0.9, duration: 0.42, ease: 'power4.in', immediateRender: false }, 68.7);
+  tl.to('#ph6', { x: 7, duration: 0.05, ease: 'none' }, 69.12);
+  tl.to('#ph6', { x: -6, duration: 0.06, ease: 'none' }, 69.17);
+  tl.to('#ph6', { x: 3, duration: 0.07, ease: 'none' }, 69.23);
+  tl.to('#ph6', { x: 0, duration: 0.09, ease: 'none' }, 69.3);
+  tl.from('#note6', { opacity: 0, y: 18, duration: 0.7, ease: 'sine.out' }, 70.6);
+
+  /* ---- 05 分享 ---- */
+  tl.from('#s7 .eyebrow', { x: -34, opacity: 0, duration: 0.62, ease: 'power2.out' }, 76.4);
+  tl.from('#tag7', { opacity: 0, x: -18, duration: 0.6, ease: 'power2.out' }, 76.7);
+  tl.from('#ph7', { y: 130, opacity: 0, rotationX: 9, duration: 1.15, ease: 'power3.out' }, 76.5);
+  tl.from('#cap7 .ch', { opacity: 0, y: 20, duration: 0.5, ease: 'power2.out', stagger: 0.02 }, 77.8);
+  tl.from('#note7', { opacity: 0, y: 18, duration: 0.72, ease: 'sine.out' }, 79.6);
+  tl.to('#ph7', { scale: 1.04, duration: 6.0, ease: 'none' }, 79.0);
+  tl.to('#s7 .eyebrow', { opacity: 0, duration: 0.5, ease: 'power2.in' }, 80.9);
+
+  /* ---- 06 电脑 ---- */
+  tl.from('#s8 .eyebrow', { x: -34, opacity: 0, duration: 0.62, ease: 'power2.out' }, 86.4);
+  tl.from('#wide', { rotationY: -23, opacity: 0, duration: 1.35, ease: 'power3.out' }, 86.6);
+  tl.from('#cap8 .ch', { opacity: 0, y: 20, duration: 0.5, ease: 'power2.out', stagger: 0.024 }, 88.0);
+  tl.from('#note8', { opacity: 0, y: 18, duration: 0.75, ease: 'sine.out' }, 90.2);
+  tl.to('#wide', { scale: 1.035, duration: 6.0, ease: 'none' }, 89.4);
+
+  /* ---- 片尾 ---- */
+  tl.from('#end1 .ch', { opacity: 0, y: 22, duration: 0.55, ease: 'power2.out', stagger: 0.024 }, 97.6);
+  tl.from('#end2', { opacity: 0, y: 22, duration: 0.75, ease: 'power2.out' }, 99.4);
+  tl.from('#rule9', { scaleX: 0, duration: 0.75, ease: 'expo.out' }, 100.4);
+  tl.from('#end3', { opacity: 0, y: 20, duration: 0.75, ease: 'sine.out' }, 100.9);
+  tl.from('#end4', { opacity: 0, duration: 0.8, ease: 'sine.out' }, 101.7);
+  tl.to('#s9', { opacity: 0, duration: 1.8, ease: 'power2.in' }, 105.9);
+
+  /* ---- 顶部进度 ---- */
+  tl.fromTo('#progfill', { width: '0%' }, { width: '100%', duration: 108, ease: 'none' }, 0);
+
+  cross(9.4,  '#s1', '#s2');
+  cross(26.9, '#s2', '#s3');
+  cross(40.0, '#s3', '#s4');
+  cross(56.0, '#s4', '#s5');
+  cross(66.0, '#s5', '#s6');
+  cross(76.0, '#s6', '#s7');
+  cross(86.0, '#s7', '#s8');
+  cross(97.0, '#s8', '#s9');
+
+  window.__timelines['main'] = tl;
+</script>
+</body>
+</html>
